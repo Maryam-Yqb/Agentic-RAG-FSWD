@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "commonjs",
+    "module": "nodenext",
     "strict": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
@@ -9,7 +9,7 @@
     "skipLibCheck": true,
     "outDir": "dist",
     "sourceMap": true,
-    "types": ["node", "jest"]
+    "types": ["node", "multer"]
   },
-  "include": ["src", "test"]
+  "include": ["src"]
 }

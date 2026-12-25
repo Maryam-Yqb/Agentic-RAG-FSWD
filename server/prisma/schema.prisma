@@ -13,6 +13,7 @@ model User {
   hashedPassword String         @map("hashed_password")
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   conversations  Conversation[]
+  documents      Document[]
 
   @@map("users")
 }
@@ -40,4 +41,32 @@ model Message {
 
   @@index([conversationId])
   @@map("messages")
+}
+
+model Document {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  filename  String
+  mimeType  String   @map("mime_type")
+  pageCount Int      @map("page_count")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chunks    Chunk[]
+
+  @@index([userId])
+  @@map("documents")
+}
+
+model Chunk {
+  id         Int                      @id @default(autoincrement())
+  documentId Int                      @map("document_id")
+  page       Int
+  content    String
+  embedding  Unsupported("vector(384)")
+  // generated from content, see migration 0002
+  search     Unsupported("tsvector")?
+  document   Document                 @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@map("chunks")
 }
