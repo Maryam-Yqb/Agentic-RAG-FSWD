@@ -1,29 +1,74 @@
-# Agentic RAG over Wikipedia
+# Study Chat: Agentic RAG over your own documents
 
-Full-stack agentic RAG system implementing the pipeline diagram you provided:
-Query Rewriter → Orchestrator → hybrid retrieval (ChromaDB + BM25) → RRF re-rank
-→ Relevance Evaluator → self-correcting retry loop → grounded/direct/safe answer
-→ conversation memory. LLM calls use **Groq**. Frontend is **React** (real chat UI,
-auth, sidebar history, SSE streaming) — no Swagger docs page.
+Upload PDFs and images, then ask questions about them. Text is extracted page by
+page (with OCR for images and scanned pages), and every answer cites the file and
+page it came from. Each user has private documents and chat history.
 
-- `backend/` — FastAPI + LangGraph + Groq + ChromaDB/BM25. See `backend/README.md`.
-- `frontend/` — React (Vite) chat app.
+- `server/`: NestJS, PostgreSQL + pgvector, LangGraph.js, Groq
+- `frontend/`: React (Vite)
 
-## Quick start
+## Requirements
+
+Node.js 22.12 or newer, Docker, and a [Groq API key](https://console.groq.com).
+
+## Run it
 
 ```bash
 # 1. Backend
-cd backend
-python -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env   # add your GROQ_API_KEY
-cd ingestion && python fetch_wikipedia.py && python make_multiformat.py && python ingest.py && cd ..
-uvicorn app.main:app --reload --port 8000
+cd server
+npm install
+cp .env.example .env        # set GROQ_API_KEY and JWT_SECRET
+docker compose up -d        # PostgreSQL with pgvector on port 5433
+npm run db:migrate
+npm run dev                 # http://localhost:8000
 
 # 2. Frontend (new terminal)
 cd frontend
 npm install
-npm run dev
+npm run dev                 # http://localhost:5173
 ```
 
-Open http://localhost:5173, sign up, and start chatting.
+The first upload downloads the embedding model, so it takes longer than later ones.
+
+If port 8000 is taken, set `PORT` in `server/.env` and start the frontend with
+`API_URL=http://localhost:<port> npm run dev`.
+
+## Tests
+
+```bash
+cd server
+docker compose up -d
+npm test
+```
+
+The tests use the real database, OCR and embeddings, and a scripted stand-in for
+the language model, so they need no API key.
+
+## How a question is answered
+
+1. **Rewrite** the message into a standalone question using the chat history.
+2. **Route**: small talk is answered directly; anything factual searches your documents.
+3. **Retrieve** by meaning (pgvector) and by keyword (PostgreSQL full-text search),
+   then merge the two rankings with Reciprocal Rank Fusion.
+4. **Grade** the passages. If they are not enough, improve the query and search
+   again, up to `MAX_RETRIES` times.
+5. **Answer** from the passages, streamed to the browser with citations.
+
+## API
+
+All routes are under `/api`. Everything except signup, login and health needs
+`Authorization: Bearer <token>`.
+
+| Route | Purpose |
+|-------|---------|
+| `POST /auth/signup`, `POST /auth/login` | Get a token |
+| `GET, POST /documents`, `DELETE /documents/:id` | Upload (`file` field) and manage documents |
+| `GET, POST /conversations`, `DELETE /conversations/:id` | Manage chats |
+| `GET /conversations/:id/messages` | Chat history |
+| `POST /chat/stream` | Ask a question (server-sent events) |
+
+## Limits
+
+- PDF, PNG and JPEG files, up to 20 MB and 100 pages.
+- OCR reads English only, and only runs on PDF pages with almost no selectable text.
+- Uploaded files are not stored, only their extracted text.

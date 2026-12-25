@@ -1,22 +1,12 @@
 # secrets (never commit these)
 .env
-backend/.env
 !.env.example
-
-# python
-venv/
-__pycache__/
-*.pyc
 
 # node
 node_modules/
 dist/
 
-# generated data (rebuilt by the ingestion scripts)
-backend/data/
-output.txt
-fetch_output.txt
-
 # editor / OS
 .vscode/
-.DS_Store.kiro/
+.DS_Store
+.kiro/

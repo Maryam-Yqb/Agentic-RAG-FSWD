@@ -16,6 +16,7 @@ export default function Citations({ citations }) {
             className="rounded-md bg-neutral-800 px-3 py-1 text-xs text-neutral-300 hover:bg-neutral-700 hover:text-indigo-400 transition-colors cursor-pointer border border-neutral-700 hover:border-indigo-500"
           >
             <span className="font-medium">[{c.index}]</span> {c.source}
+            {c.page && ` · p. ${c.page}`}
           </button>
         ))}
       </div>
@@ -35,7 +36,9 @@ export default function Citations({ citations }) {
                 <h3 className="text-lg font-semibold text-neutral-100">
                   Source {selectedCitation.index}
                 </h3>
-                <p className="text-sm text-neutral-400 mt-1">{selectedCitation.source}</p>
+                <p className="text-sm text-neutral-400 mt-1">{selectedCitation.source}
+                  {selectedCitation.page && ` · page ${selectedCitation.page}`}
+                </p>
               </div>
               <button
                 onClick={() => setSelectedCitation(null)}

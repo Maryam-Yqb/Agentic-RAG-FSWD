@@ -5,6 +5,20 @@ function authHeaders() {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+/** fetch with the token; an expired or invalid one sends the user back to login. */
+async function authFetch(path, options = {}) {
+  const r = await fetch(`${BASE}${path}`, {
+    ...options,
+    headers: { ...options.headers, ...authHeaders() },
+  });
+  if (r.status === 401) {
+    localStorage.removeItem("token");
+    localStorage.removeItem("username");
+    window.location.assign("/login");
+  }
+  return r;
+}
+
 async function parseErrorOrThrow(r, fallback) {
   let detail = fallback;
   try {
@@ -12,7 +26,7 @@ async function parseErrorOrThrow(r, fallback) {
     detail = data.detail || fallback;
   } catch {
     // empty/non-JSON body — almost always means the backend isn't running
-    detail = "Can't reach the server. Is the backend running on port 8000?";
+    detail = "Can't reach the server. Is the backend running?";
   }
   throw new Error(detail);
 }
@@ -38,26 +52,46 @@ export async function login(username, password) {
 }
 
 export async function listConversations() {
-  const r = await fetch(`${BASE}/conversations/`, { headers: authHeaders() });
+  const r = await authFetch(`/conversations/`);
   if (!r.ok) throw new Error("Failed to load conversations");
   return r.json();
 }
 
 export async function createConversation() {
-  const r = await fetch(`${BASE}/conversations/`, { method: "POST", headers: authHeaders() });
+  const r = await authFetch(`/conversations/`, { method: "POST" });
   if (!r.ok) throw new Error("Failed to create conversation");
   return r.json();
 }
 
 export async function getMessages(conversationId) {
-  const r = await fetch(`${BASE}/conversations/${conversationId}/messages`, { headers: authHeaders() });
+  const r = await authFetch(`/conversations/${conversationId}/messages`);
   if (!r.ok) throw new Error("Failed to load messages");
   return r.json();
 }
 
 export async function deleteConversation(conversationId) {
-  const r = await fetch(`${BASE}/conversations/${conversationId}`, { method: "DELETE", headers: authHeaders() });
+  const r = await authFetch(`/conversations/${conversationId}`, { method: "DELETE" });
   if (!r.ok) throw new Error("Failed to delete conversation");
+  return r.json();
+}
+
+export async function listDocuments() {
+  const r = await authFetch("/documents");
+  if (!r.ok) await parseErrorOrThrow(r, "Failed to load documents");
+  return r.json();
+}
+
+export async function uploadDocument(file) {
+  const body = new FormData();
+  body.append("file", file);
+  const r = await authFetch("/documents", { method: "POST", body });
+  if (!r.ok) await parseErrorOrThrow(r, "Upload failed");
+  return r.json();
+}
+
+export async function deleteDocument(id) {
+  const r = await authFetch(`/documents/${id}`, { method: "DELETE" });
+  if (!r.ok) await parseErrorOrThrow(r, "Failed to delete document");
   return r.json();
 }
 
@@ -67,9 +101,9 @@ export async function deleteConversation(conversationId) {
  * Calls onEvent(eventName, data) for "status", "token", and "done" events.
  */
 export async function streamChat(conversationId, message, onEvent, signal) {
-  const r = await fetch(`${BASE}/chat/stream`, {
+  const r = await authFetch(`/chat/stream`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ conversation_id: conversationId, message }),
     signal,
   });

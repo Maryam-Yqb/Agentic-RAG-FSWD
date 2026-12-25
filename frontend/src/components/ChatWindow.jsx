@@ -92,7 +92,7 @@ export default function ChatWindow({ conversationId, onConversationCreated }) {
                 Ask me anything
               </h2>
               <p className="text-neutral-500">
-                Grounded in the Wikipedia knowledge base with {conversationId ? "context-aware" : "intelligent"} responses
+                Answers come from your uploaded documents, with the file and page they came from
               </p>
             </div>
           </div>
@@ -142,5 +142,5 @@ export default function ChatWindow({ conversationId, onConversationCreated }) {
 const STATUS_LABELS = {
   rewriting_query: "Rewriting query...",
   generating: "Generating answer...",
-  generating_grounded: "Searching knowledge base & generating grounded answer...",
+  generating_grounded: "Answering from your documents...",
 };

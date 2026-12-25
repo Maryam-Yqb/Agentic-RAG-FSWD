@@ -1,4 +1,5 @@
 import React from "react";
+import Documents from "./Documents.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export default function Sidebar({ conversations, activeId, onSelect, onNewChat, onDelete }) {
@@ -13,7 +14,7 @@ export default function Sidebar({ conversations, activeId, onSelect, onNewChat, 
         + New Chat
       </button>
 
-      <div className="flex-1 space-y-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
         {conversations.map((c) => (
           <div
             key={c.id}
@@ -32,6 +33,8 @@ export default function Sidebar({ conversations, activeId, onSelect, onNewChat, 
           </div>
         ))}
       </div>
+
+      <Documents />
 
       <div className="mt-3 flex items-center justify-between border-t border-neutral-800 pt-3 text-sm text-neutral-400">
         <span>{username}</span>
