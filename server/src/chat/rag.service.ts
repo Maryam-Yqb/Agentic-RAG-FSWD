@@ -1,0 +1,89 @@
+import { Injectable } from '@nestjs/common';
+import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
+import { LlmService } from './llm.service';
+import { gradePrompt, improvePrompt, rewritePrompt, routePrompt, Turn } from './prompts';
+import { Passage, RetrievalService } from './retrieval.service';
+
+export type Route = 'direct' | 'grounded' | 'not_found' | 'no_documents';
+
+const State = Annotation.Root({
+  userId: Annotation<number>,
+  question: Annotation<string>,
+  history: Annotation<Turn[]>,
+  query: Annotation<string>,
+  passages: Annotation<Passage[]>,
+  feedback: Annotation<string>,
+  sufficient: Annotation<boolean>,
+  retries: Annotation<number>,
+  route: Annotation<Route>,
+});
+
+function parseJson(raw: string): Record<string, unknown> {
+  try {
+    return JSON.parse(raw) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * rewrite -> route -> retrieve -> grade, retrying with a better query until the
+ * passages are sufficient or retries run out. The final answer is streamed
+ * outside the graph, based on the `route` it ends on.
+ */
+@Injectable()
+export class RagService {
+  private readonly maxRetries = Number(process.env.MAX_RETRIES ?? 3);
+  private readonly graph = this.build();
+
+  constructor(
+    private readonly llm: LlmService,
+    private readonly retrieval: RetrievalService,
+  ) {}
+
+  async run(userId: number, question: string, history: Turn[]) {
+    const result = await this.graph.invoke(
+      { userId, question, history, retries: 0, passages: [] },
+      { recursionLimit: 10 + this.maxRetries * 3 },
+    );
+    return { route: result.route, passages: result.passages };
+  }
+
+  private build() {
+    return new StateGraph(State)
+      .addNode('rewrite', async (s) => ({
+        query: (await this.llm.complete(rewritePrompt(s.question, s.history))) || s.question,
+      }))
+      .addNode('decide', async (s) => {
+        const reply = parseJson(await this.llm.complete(routePrompt(s.query), { json: true }));
+        if (reply.requires_rag === false) return { route: 'direct' as const };
+        // nothing to search: don't spend retries on an empty library
+        if (!(await this.retrieval.hasDocuments(s.userId))) return { route: 'no_documents' as const };
+        return {};
+      })
+      .addNode('retrieve', async (s) => ({ passages: await this.retrieval.search(s.userId, s.query) }))
+      .addNode('grade', async (s) => {
+        const reply = parseJson(
+          await this.llm.complete(gradePrompt(s.question, s.query, s.passages), { json: true }),
+        );
+        const sufficient =
+          typeof reply.sufficient === 'boolean' ? reply.sufficient : s.passages.length > 0;
+        if (sufficient) return { sufficient, route: 'grounded' as const };
+        if (s.retries >= this.maxRetries) return { sufficient, route: 'not_found' as const };
+        return { sufficient, feedback: String(reply.feedback ?? '') };
+      })
+      .addNode('improve', async (s) => ({
+        query:
+          (await this.llm.complete(improvePrompt(s.question, s.query, s.feedback), { temperature: 0.3 })) ||
+          s.query,
+        retries: s.retries + 1,
+      }))
+      .addEdge(START, 'rewrite')
+      .addEdge('rewrite', 'decide')
+      .addConditionalEdges('decide', (s) => (s.route ? END : 'retrieve'), ['retrieve', END])
+      .addEdge('retrieve', 'grade')
+      .addConditionalEdges('grade', (s) => (s.route ? END : 'improve'), ['improve', END])
+      .addEdge('improve', 'retrieve')
+      .compile();
+  }
+}
