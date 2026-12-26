@@ -75,25 +75,45 @@ export async function deleteConversation(conversationId) {
   return r.json();
 }
 
-export async function listDocuments() {
-  const r = await authFetch("/documents");
-  if (!r.ok) await parseErrorOrThrow(r, "Failed to load documents");
+export async function renameConversation(id, title) {
+  const r = await authFetch(`/conversations/${id}`, json("PATCH", { title }));
+  if (!r.ok) await parseErrorOrThrow(r, "Failed to rename chat");
   return r.json();
 }
 
-export async function uploadDocument(file) {
+const json = (method, body) => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+async function read(path, options, fallback) {
+  const r = await authFetch(path, options);
+  if (!r.ok) await parseErrorOrThrow(r, fallback);
+  return r.json();
+}
+
+export function listDocuments({ search = "", type = "" } = {}) {
+  const query = new URLSearchParams();
+  if (search) query.set("search", search);
+  if (type) query.set("type", type);
+  return read(`/documents?${query}`, {}, "Failed to load documents");
+}
+
+export const getDocument = (id) => read(`/documents/${id}`, {}, "Failed to load the document");
+
+export function uploadDocument(file, filename) {
   const body = new FormData();
+  if (filename) body.append("filename", filename);
   body.append("file", file);
-  const r = await authFetch("/documents", { method: "POST", body });
-  if (!r.ok) await parseErrorOrThrow(r, "Upload failed");
-  return r.json();
+  return read("/documents", { method: "POST", body }, "Upload failed");
 }
 
-export async function deleteDocument(id) {
-  const r = await authFetch(`/documents/${id}`, { method: "DELETE" });
-  if (!r.ok) await parseErrorOrThrow(r, "Failed to delete document");
-  return r.json();
-}
+export const renameDocument = (id, filename) =>
+  read(`/documents/${id}`, json("PATCH", { filename }), "Failed to rename document");
+
+export const deleteDocument = (id) =>
+  read(`/documents/${id}`, { method: "DELETE" }, "Failed to delete document");
 
 /**
  * Streams the agentic pipeline via SSE (fetch + ReadableStream, since EventSource

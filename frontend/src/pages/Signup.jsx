@@ -46,7 +46,7 @@ export default function Signup() {
     setLoading(true);
     try {
       await doSignup(username, password);
-      navigate("/chat");
+      navigate("/dashboard");
     } catch (err) {
       setError(err.message);
     } finally {

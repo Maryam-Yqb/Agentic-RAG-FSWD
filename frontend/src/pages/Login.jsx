@@ -46,7 +46,7 @@ export default function Login() {
     setLoading(true);
     try {
       await doLogin(username, password);
-      navigate("/chat");
+      navigate("/dashboard");
     } catch (err) {
       setError(err.message);
     } finally {

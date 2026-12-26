@@ -19,9 +19,11 @@ export default function ChatWindow({ conversationId, onConversationCreated }) {
     setStatus(null);
 
     if (conversationId) {
-      api.getMessages(conversationId).then((msgs) =>
-        setMessages(msgs.map((m) => ({ ...m, citations: m.citations ? JSON.parse(m.citations) : null })))
-      );
+      api.getMessages(conversationId)
+        .then((msgs) =>
+          setMessages(msgs.map((m) => ({ ...m, citations: m.citations ? JSON.parse(m.citations) : null })))
+        )
+        .catch((e) => setMessages([{ role: "assistant", content: `⚠️ ${e.message}` }]));
     } else {
       setMessages([]);
     }
@@ -82,8 +84,8 @@ export default function ChatWindow({ conversationId, onConversationCreated }) {
   };
 
   return (
-    <div className="flex h-full flex-1 flex-col">
-      <div className="flex-1 space-y-4 overflow-y-auto p-6">
+    <div className="flex h-full min-w-0 flex-1 flex-col">
+      <div className="flex-1 space-y-4 overflow-y-auto p-3 sm:p-6">
         {messages.length === 0 && (
           <div className="flex items-center justify-center h-full">
             <div className="text-center max-w-md">
@@ -116,7 +118,8 @@ export default function ChatWindow({ conversationId, onConversationCreated }) {
       <div className="border-t border-neutral-800 p-4 bg-neutral-900">
         <div className="flex gap-3">
           <input
-            className="flex-1 rounded-lg bg-neutral-800 border border-neutral-700 px-4 py-3 outline-none focus:border-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            aria-label="Your question"
+            className="min-w-0 flex-1 rounded-lg bg-neutral-800 border border-neutral-700 px-4 py-3 outline-none focus:border-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             placeholder="Ask a question..."
             value={input}
             onChange={(e) => setInput(e.target.value)}

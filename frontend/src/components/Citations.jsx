@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 
 export default function Citations({ citations }) {
   const [selectedCitation, setSelectedCitation] = useState(null);
@@ -59,6 +60,14 @@ export default function Citations({ citations }) {
                     {selectedCitation.text}
                   </p>
                 </div>
+              )}
+              {selectedCitation.document_id && (
+                <Link
+                  to={`/documents/${selectedCitation.document_id}`}
+                  className="mt-4 inline-block text-sm text-indigo-400 hover:underline"
+                >
+                  Open document
+                </Link>
               )}
               {!selectedCitation.text && (
                 <p className="text-neutral-500 italic">

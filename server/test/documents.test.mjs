@@ -114,3 +114,26 @@ test('rejects unsupported and damaged files', async () => {
     assert.ok((await r.json()).detail, name);
   }
 });
+
+test('names, searches, filters and shows details of a document', async () => {
+  const form = new FormData();
+  form.append('filename', 'Physics_100%.pdf');
+  form.append('file', new Blob([await samplePdf()]), 'original.pdf');
+  const created = await (await api(owner, '/documents', { method: 'POST', body: form })).json();
+  assert.equal(created.filename, 'Physics_100%.pdf');
+
+  const names = async (query) => (await (await api(owner, `/documents?${query}`)).json()).map((d) => d.filename);
+  assert.ok((await names('search=physics')).includes(created.filename));
+  assert.deepEqual(await names('search=nothing-like-this'), []);
+  // wildcards are literal text, not patterns
+  assert.deepEqual(await names(`search=${encodeURIComponent('s_1')}`), [created.filename]);
+  assert.deepEqual(await names(`search=${encodeURIComponent('%%')}`), []);
+  assert.ok(!(await names('type=image')).includes(created.filename));
+  assert.ok((await names('type=pdf')).includes(created.filename));
+  assert.equal((await api(owner, '/documents?type=exe')).status, 400);
+
+  const details = await (await api(owner, `/documents/${created.id}`)).json();
+  assert.deepEqual(details.passages.map((p) => p.page), [1, 2]);
+  assert.equal((await api(other, `/documents/${created.id}`)).status, 403);
+  assert.equal((await api(owner, '/documents/999999999')).status, 404);
+});

@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -15,7 +16,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthUser, CurrentUser, UserId } from '../auth/auth-user';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RenameDocumentDto } from './document.dto';
+import { ListDocumentsDto, RenameDocumentDto, UploadDocumentDto } from './document.dto';
 import { DocumentsService } from './documents.service';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -26,17 +27,26 @@ export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}
 
   @Post()
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_FILE_BYTES, files: 1 } }))
-  upload(@CurrentUser() user: AuthUser, @UploadedFile() file?: Express.Multer.File) {
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 1 } }))
+  upload(
+    @CurrentUser() user: AuthUser,
+    @Body() body: UploadDocumentDto,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
     if (!file) throw new BadRequestException('Attach a file in the "file" field');
     // multer reads the name as latin1; browsers send UTF-8
-    const filename = Buffer.from(file.originalname, 'latin1').toString('utf8');
+    const filename = body.filename || Buffer.from(file.originalname, 'latin1').toString('utf8');
     return this.documents.upload(user, filename, file.buffer);
   }
 
   @Get()
-  list(@UserId() userId: number) {
-    return this.documents.list(userId);
+  list(@UserId() userId: number, @Query() query: ListDocumentsDto) {
+    return this.documents.list(userId, query);
+  }
+
+  @Get(':id')
+  details(@UserId() userId: number, @Param('id', ParseIntPipe) id: number) {
+    return this.documents.details(userId, id);
   }
 
   @Patch(':id')

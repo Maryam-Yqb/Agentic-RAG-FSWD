@@ -1,9 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, Like, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../auth/auth-user';
-import { Document } from '../database/entities';
+import { Chunk, Document } from '../database/entities';
 import { chunkText } from './chunk';
 import { EmbeddingService } from './embedding.service';
 import { detectFileType, ExtractionService } from './extraction.service';
@@ -66,9 +66,20 @@ export class DocumentsService {
     return toDocument(document);
   }
 
-  async list(userId: number) {
-    const rows = await this.documents.find({ where: { userId }, order: { id: 'DESC' } });
+  async list(userId: number, { search, type }: { search?: string; type?: 'pdf' | 'image' } = {}) {
+    const where: FindOptionsWhere<Document> = { userId };
+    // % and _ typed by the user are matched literally
+    if (search) where.filename = ILike(`%${search.replace(/[\\%_]/g, '\\$&')}%`);
+    if (type) where.mimeType = type === 'pdf' ? 'application/pdf' : Like('image/%');
+    const rows = await this.documents.find({ where, order: { id: 'DESC' } });
     return rows.map(toDocument);
+  }
+
+  /** The document with the text that was indexed from it, in reading order. */
+  async details(userId: number, id: number) {
+    const document = await this.getOwned(userId, id);
+    const chunks = await this.documents.manager.find(Chunk, { where: { documentId: id }, order: { id: 'ASC' } });
+    return { ...toDocument(document), passages: chunks.map((c) => ({ id: c.id, page: c.page, content: c.content })) };
   }
 
   private async getOwned(userId: number, id: number) {
