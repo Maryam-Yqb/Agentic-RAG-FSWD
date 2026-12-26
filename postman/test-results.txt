@@ -1,0 +1,131 @@
+newman
+
+Study Chat API
+
+Folder 1. Accounts
+Sub-folder Health check
+  GET http://localhost:8010/api/health [200 OK, 315B, 63ms]
+  Pass  status is 200
+
+Sub-folder Sign up a new user
+  POST http://localhost:8010/api/auth/signup [201 Created, 533B, 594ms]
+  Pass  status is 201
+  Pass  new accounts are ordinary users
+
+Sub-folder Sign up with invalid data
+  POST http://localhost:8010/api/auth/signup [400 Bad Request, 476B, 11ms]
+  Pass  status is 400
+  Pass  explains the error
+
+Sub-folder Log in with a wrong password
+  POST http://localhost:8010/api/auth/login [401 Unauthorized, 352B, 517ms]
+  Pass  status is 401
+
+Sub-folder Log in as admin (seeded)
+  POST http://localhost:8010/api/auth/login [200 OK, 517B, 629ms]
+  Pass  status is 200
+  Pass  has the admin role
+
+Sub-folder Log in as a second user (seeded)
+  POST http://localhost:8010/api/auth/login [200 OK, 518B, 636ms]
+  Pass  status is 200
+
+Folder 2. Missing or expired login
+Sub-folder No token
+  GET http://localhost:8010/api/documents [401 Unauthorized, 354B, 15ms]
+  Pass  status is 401
+
+Sub-folder Expired token
+  -
+  | `Using "CryptoJS" is deprecated. Use "require('crypto-
+  | js')" instead.`
+  -
+  GET http://localhost:8010/api/documents [401 Unauthorized, 354B, 11ms]
+  Pass  status is 401
+
+Folder 3. End-to-end document workflow (CRUD)
+Sub-folder Upload a document (create)
+  POST http://localhost:8010/api/documents (node:46116) [DEP0044] DeprecationWarning: The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[201 Created, 432B, 1704ms]
+  Pass  status is 201
+  Pass  both pages indexed
+
+Sub-folder Search documents (read)
+  GET http://localhost:8010/api/documents?search=biology&type=pdf [200 OK, 429B, 58ms]
+  Pass  status is 200
+  Pass  finds it
+
+Sub-folder Document details (read)
+  GET http://localhost:8010/api/documents/67 [200 OK, 811B, 48ms]
+  Pass  status is 200
+  Pass  has page text
+
+Sub-folder Rename with an empty name
+  PATCH http://localhost:8010/api/documents/67 [400 Bad Request, 376B, 33ms]
+  Pass  status is 400
+  Pass  explains the error
+
+Sub-folder Another user cannot rename it
+  PATCH http://localhost:8010/api/documents/67 [403 Forbidden, 358B, 29ms]
+  Pass  status is 403
+
+Sub-folder Rename (update)
+  PATCH http://localhost:8010/api/documents/67 [200 OK, 421B, 130ms]
+  Pass  status is 200
+
+Sub-folder Delete
+  DELETE http://localhost:8010/api/documents/67 [200 OK, 311B, 116ms]
+  Pass  status is 200
+
+Folder 4. Chats (CRUD)
+Sub-folder Create a chat
+  POST http://localhost:8010/api/conversations [201 Created, 374B, 51ms]
+  Pass  status is 201
+
+Sub-folder Rename the chat
+  PATCH http://localhost:8010/api/conversations/75 [200 OK, 369B, 36ms]
+  Pass  status is 200
+
+Sub-folder Read its messages
+  GET http://localhost:8010/api/conversations/75/messages [200 OK, 301B, 20ms]
+  Pass  status is 200
+
+Sub-folder Delete the chat
+  DELETE http://localhost:8010/api/conversations/75 [200 OK, 311B, 27ms]
+  Pass  status is 200
+
+Folder 5. Roles and audit trail
+Sub-folder Forbidden: user reads the audit log
+  GET http://localhost:8010/api/admin/audit-logs [403 Forbidden, 358B, 11ms]
+  Pass  status is 403
+
+Sub-folder Admin lists users
+  GET http://localhost:8010/api/admin/users [200 OK, 662B, 19ms]
+  Pass  status is 200
+
+Sub-folder Admin reviews the audit log
+  GET http://localhost:8010/api/admin/audit-logs?limit=100 [200 OK, 1.49kB, 19ms]
+  Pass  status is 200
+  Pass  logged create, update and delete only
+  Pass  records who did it
+
+----------------------------------------------------------------------
+|                         |            executed |             failed |
+--------------------------+---------------------+---------------------
+|              iterations |                   1 |                  0 |
+--------------------------+---------------------+---------------------
+|                requests |                  22 |                  0 |
+--------------------------+---------------------+---------------------
+|            test-scripts |                  22 |                  0 |
+--------------------------+---------------------+---------------------
+|      prerequest-scripts |                   2 |                  0 |
+--------------------------+---------------------+---------------------
+|              assertions |                  31 |                  0 |
+----------------------------------------------------------------------
+| total run duration: 6.8s                                           |
+----------------------------------------------------------------------
+| total data received: 3.71kB (approx)                               |
+----------------------------------------------------------------------
+| average response time: 217ms [min: 11ms, max: 1704ms, s.d.: 389ms] |
+----------------------------------------------------------------------

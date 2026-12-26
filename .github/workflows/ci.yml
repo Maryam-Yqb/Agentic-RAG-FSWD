@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: rag
+          POSTGRES_PASSWORD: rag
+          POSTGRES_DB: rag
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U rag" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://rag:rag@localhost:5433/rag
+      # throwaway value used only inside this job
+      JWT_SECRET: change_this_to_a_random_secret
+      # CPU only: skip the large GPU libraries the model runtime fetches on Linux
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Migrate the database (also builds)
+        run: npm run db:migrate
+      - name: Automated tests
+        run: npm test
+      - name: Seed demo data
+        run: npm run seed
+      - name: Postman collection
+        working-directory: .
+        run: |
+          (cd server && node dist/main.js) &
+          timeout 60 sh -c 'until curl -sf localhost:8000/api/health; do sleep 1; done'
+          npx --yes newman@6 run postman/StudyChat.postman_collection.json --working-dir .
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build

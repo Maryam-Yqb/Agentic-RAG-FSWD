@@ -10,7 +10,8 @@
     "start": "node dist/main.js",
     "dev": "tsc -p tsconfig.build.json && node --watch dist/main.js",
     "db:migrate": "npm run build && typeorm migration:run -d dist/database/data-source.js",
-    "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs"
+    "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs",
+    "seed": "npm run build && node dist/database/seed.js"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
