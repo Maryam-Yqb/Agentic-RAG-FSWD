@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser, AuthUser } from './auth-user';
 import { AuthService } from './auth.service';
-import { CredentialsDto } from './credentials.dto';
+import { CredentialsDto, SignupDto } from './credentials.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 @Controller('auth')
@@ -9,7 +9,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Post('signup')
-  signup(@Body() body: CredentialsDto) {
+  signup(@Body() body: SignupDto) {
     return this.auth.signup(body);
   }
 
@@ -21,7 +21,7 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  me(@CurrentUser() user: AuthUser) {
-    return user;
+  me(@CurrentUser() { id, username, role, createdAt }: AuthUser) {
+    return { id, username, role, created_at: createdAt };
   }
 }

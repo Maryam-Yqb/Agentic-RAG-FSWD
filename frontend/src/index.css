@@ -128,3 +128,4 @@ body { @apply bg-neutral-950 text-neutral-100; }
 
 .auth-link { color: #a5a0ff; font-weight: 500; }
 .auth-link:hover { text-decoration: underline; }
+.auth-field-error { color: #f87171; font-size: 13px; margin-top: -10px; }

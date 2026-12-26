@@ -33,6 +33,7 @@ before(async () => {
 });
 
 after(async () => {
+  await app.get(DataSource).query('DELETE FROM audit_logs WHERE actor_username = ANY($1)', [names]);
   await app.get(DataSource).query('DELETE FROM users WHERE username = ANY($1)', [names]);
   await app.close();
 });
@@ -66,4 +67,24 @@ test("keeps each user's chats private", async () => {
 
   assert.equal((await call('GET', `/conversations/${chat.id}/messages`, { token: owner })).status, 200);
   assert.equal((await call('DELETE', `/conversations/${chat.id}`, { token: owner })).status, 200);
+});
+
+test('enforces the signup rules and returns the profile', async () => {
+  for (const [username, password, message] of [
+    ['ab', 'pass-1234', /Username/],
+    ['has space', 'pass-1234', /Username/],
+    ['valid_name', 'short1', /at least 8/],
+    ['valid_name', 'onlyletters', /letter and a number/],
+  ]) {
+    const r = await call('POST', '/auth/signup', { body: { username, password } });
+    assert.equal(r.status, 400, `${username} / ${password}`);
+    assert.match(r.body.detail, message);
+  }
+
+  const { body } = await call('POST', '/auth/login', { body: { username: names[0], password } });
+  const me = await call('GET', '/auth/me', { token: body.access_token });
+  assert.equal(me.body.username, names[0]);
+  assert.equal(me.body.role, 'user');
+  assert.ok(me.body.created_at);
+  assert.ok(!('hashedPassword' in me.body));
 });

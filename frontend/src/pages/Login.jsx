@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { loginErrors } from "../validation.js";
 
 const MailIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -36,6 +37,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const { doLogin } = useAuth();
   const navigate = useNavigate();
@@ -43,6 +45,9 @@ export default function Login() {
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+    const found = loginErrors(username, password);
+    setFieldErrors(found);
+    if (Object.keys(found).length) return;
     setLoading(true);
     try {
       await doLogin(username, password);
@@ -69,25 +74,30 @@ export default function Login() {
         <h1 className="auth-title">Welcome back</h1>
         <p className="auth-subtitle">Sign in to continue</p>
 
-        {error && <div className="auth-error">{error}</div>}
+        {error && <div className="auth-error" role="alert">{error}</div>}
 
-        <form onSubmit={submit} className="auth-form">
+        <form onSubmit={submit} className="auth-form" noValidate>
           <div className="auth-field">
             <span className="auth-field-icon"><MailIcon /></span>
             <input
               className="auth-input"
               placeholder="Username"
+              aria-label="Username"
+              aria-invalid={!!fieldErrors.username}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="username"
             />
           </div>
+          {fieldErrors.username && <p role="alert" className="auth-field-error">{fieldErrors.username}</p>}
 
           <div className="auth-field">
             <span className="auth-field-icon"><LockIcon /></span>
             <input
               className="auth-input"
               placeholder="Password"
+              aria-label="Password"
+              aria-invalid={!!fieldErrors.password}
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -102,6 +112,7 @@ export default function Login() {
               {showPassword ? <EyeOffIcon /> : <EyeIcon />}
             </button>
           </div>
+          {fieldErrors.password && <p role="alert" className="auth-field-error">{fieldErrors.password}</p>}
 
           <button type="submit" className="auth-submit" disabled={loading}>
             {loading ? "Signing in..." : "Sign In"}

@@ -115,6 +115,13 @@ export const renameDocument = (id, filename) =>
 export const deleteDocument = (id) =>
   read(`/documents/${id}`, { method: "DELETE" }, "Failed to delete document");
 
+export const getProfile = () => read("/auth/me", {}, "Failed to load your profile");
+export const listUsers = () => read("/admin/users", {}, "Failed to load users");
+export const setUserRole = (id, role) =>
+  read(`/admin/users/${id}/role`, json("PATCH", { role }), "Failed to change the role");
+export const listAuditLogs = ({ limit, offset }) =>
+  read(`/admin/audit-logs?limit=${limit}&offset=${offset}`, {}, "Failed to load the activity log");
+
 /**
  * Streams the agentic pipeline via SSE (fetch + ReadableStream, since EventSource
  * doesn't support custom Authorization headers or POST bodies).

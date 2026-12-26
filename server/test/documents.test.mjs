@@ -69,6 +69,7 @@ before(async () => {
 });
 
 after(async () => {
+  await db.query('DELETE FROM audit_logs WHERE actor_username = ANY($1)', [names]);
   await db.query('DELETE FROM users WHERE username = ANY($1)', [names]);
   await app.close();
 });

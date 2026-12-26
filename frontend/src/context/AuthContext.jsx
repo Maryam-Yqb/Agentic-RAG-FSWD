@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import * as api from "../api/client";
 
 const AuthContext = createContext(null);
@@ -6,6 +6,20 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [username, setUsername] = useState(localStorage.getItem("username") || null);
   const [token, setToken] = useState(localStorage.getItem("token") || null);
+
+  const [profile, setProfile] = useState(null);
+
+  // the role comes from the server each time, never from browser storage
+  useEffect(() => {
+    setProfile(null);
+    if (!token) return undefined;
+    let stale = false;
+    api.getProfile().then(
+      (p) => !stale && setProfile(p),
+      () => !stale && setProfile({ role: "user" })
+    );
+    return () => { stale = true; };
+  }, [token]);
 
   const doLogin = async (u, p) => {
     const res = await api.login(u, p);
@@ -31,7 +45,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ username, token, doLogin, doSignup, logout }}>
+    <AuthContext.Provider value={{ username, token, profile, doLogin, doSignup, logout }}>
       {children}
     </AuthContext.Provider>
   );

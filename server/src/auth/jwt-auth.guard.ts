@@ -21,7 +21,7 @@ export class JwtAuthGuard implements CanActivate {
         // the role is read from the database, so a change applies immediately
         const user = await this.users.findOneBy({ id: payload.sub });
         if (user) {
-          request.user = { id: user.id, username: user.username, role: user.role } satisfies AuthUser;
+          request.user = { id: user.id, username: user.username, role: user.role, createdAt: user.createdAt } satisfies AuthUser;
           return true;
         }
       }

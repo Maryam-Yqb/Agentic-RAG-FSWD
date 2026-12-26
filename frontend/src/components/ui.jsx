@@ -3,7 +3,7 @@ import React, { useState } from "react";
 export const button =
   "inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50";
 export const secondaryButton =
-  "inline-flex items-center justify-center rounded-lg border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 hover:border-indigo-500";
+  "inline-flex items-center justify-center rounded-lg border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 hover:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-40";
 export const field =
   "w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm outline-none focus:border-indigo-500";
 export const card = "rounded-xl border border-neutral-800 bg-neutral-900 p-4";
