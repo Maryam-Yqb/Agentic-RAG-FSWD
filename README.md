@@ -6,6 +6,8 @@ page it came from. Each user has private documents and chat history.
 
 - `server/`: NestJS, PostgreSQL + pgvector, LangGraph.js, Groq
 - `frontend/`: React (Vite)
+- `postman/`: API tests and their latest results
+- `docs/`: project report, proposal and screenshots
 
 ## Requirements
 
@@ -20,6 +22,7 @@ npm install
 cp .env.example .env        # set GROQ_API_KEY and JWT_SECRET
 docker compose up -d        # PostgreSQL with pgvector on port 5433
 npm run db:migrate
+npm run seed                # demo accounts and sample data
 npm run dev                 # http://localhost:8000
 
 # 2. Frontend (new terminal)
@@ -33,6 +36,16 @@ The first upload downloads the embedding model, so it takes longer than later on
 If port 8000 is taken, set `PORT` in `server/.env` and start the frontend with
 `API_URL=http://localhost:<port> npm run dev`.
 
+## Demo accounts
+
+| Role | Username | Password |
+|------|----------|----------|
+| Admin | `admin` | `Admin1234` |
+| User | `student` | `Student1234` |
+
+Local demos only. With `NODE_ENV=production` the seed script requires
+`SEED_ADMIN_PASSWORD` and `SEED_USER_PASSWORD`.
+
 ## Tests
 
 ```bash
@@ -43,6 +56,15 @@ npm test
 
 The tests use the real database, OCR and embeddings, and a scripted stand-in for
 the language model, so they need no API key.
+
+**Postman:** with the server running and seeded, import
+`postman/StudyChat.postman_collection.json` and run the whole collection. Reselect
+`server/sample-data/biology-notes.pdf` in the upload request, and set `jwtSecret`
+to your `JWT_SECRET`. From the command line:
+
+```bash
+npx newman@6 run postman/StudyChat.postman_collection.json --working-dir .
+```
 
 ## How a question is answered
 
@@ -61,11 +83,26 @@ All routes are under `/api`. Everything except signup, login and health needs
 
 | Route | Purpose |
 |-------|---------|
-| `POST /auth/signup`, `POST /auth/login` | Get a token |
-| `GET, POST /documents`, `DELETE /documents/:id` | Upload (`file` field) and manage documents |
-| `GET, POST /conversations`, `DELETE /conversations/:id` | Manage chats |
+| `POST /auth/signup`, `POST /auth/login`, `GET /auth/me` | Accounts |
+| `GET, POST /documents`, `GET, PATCH, DELETE /documents/:id` | Documents (`?search=`, `?type=pdf\|image`) |
+| `GET, POST /conversations`, `PATCH, DELETE /conversations/:id` | Chats |
 | `GET /conversations/:id/messages` | Chat history |
 | `POST /chat/stream` | Ask a question (server-sent events) |
+| `GET /admin/users`, `PATCH /admin/users/:id/role`, `GET /admin/audit-logs` | Admin only |
+
+## Deploy
+
+The `Dockerfile` builds one image that serves the API and the React app.
+On Railway:
+
+1. Add a PostgreSQL database **with pgvector** (the pgvector template).
+2. Add a service from this GitHub repository; `railway.json` selects the Dockerfile.
+3. Set `DATABASE_URL` (reference the database), `JWT_SECRET`, `GROQ_API_KEY`,
+   `SEED_ADMIN_PASSWORD` and `SEED_USER_PASSWORD`.
+4. Generate a public domain for the service.
+
+The embedding model and OCR run in the server process, so give it at least 1 GB
+of memory.
 
 ## Limits
 
