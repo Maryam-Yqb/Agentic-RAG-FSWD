@@ -1,6 +1,7 @@
 import { Body, Controller, Logger, Post, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
-import { JwtAuthGuard, UserId } from '../auth/jwt-auth.guard';
+import { UserId } from '../auth/auth-user';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ChatDto } from './chat.dto';
 import { ChatService } from './chat.service';
 

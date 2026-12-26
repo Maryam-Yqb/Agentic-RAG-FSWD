@@ -11,10 +11,10 @@ const { createCanvas } = require('@napi-rs/canvas');
 const PDFDocument = require('pdfkit');
 const { AppModule } = require('../dist/app.module');
 const { configureApp } = require('../dist/setup');
-const { PrismaService } = require('../dist/prisma/prisma.service');
+const { DataSource } = require('typeorm');
 
 const names = [`doc_a_${Date.now()}`, `doc_b_${Date.now()}`];
-let app, base, prisma, owner, other;
+let app, base, db, owner, other;
 
 const api = (token, path, init = {}) =>
   fetch(base + path, { ...init, headers: { Authorization: `Bearer ${token}`, ...init.headers } });
@@ -55,7 +55,7 @@ before(async () => {
   configureApp(app);
   await app.listen(0, '127.0.0.1');
   base = `http://127.0.0.1:${app.getHttpServer().address().port}/api`;
-  prisma = app.get(PrismaService);
+  db = app.get(DataSource);
   [owner, other] = await Promise.all(
     names.map(async (username) => {
       const r = await fetch(`${base}/auth/signup`, {
@@ -69,36 +69,37 @@ before(async () => {
 });
 
 after(async () => {
-  await prisma.user.deleteMany({ where: { username: { in: names } } });
+  await db.query('DELETE FROM users WHERE username = ANY($1)', [names]);
   await app.close();
 });
 
 test('indexes text and scanned pages with their page numbers', async () => {
   const r = await upload(owner, 'biologie-é.pdf', await samplePdf());
   const doc = await r.json();
-  assert.equal(r.status, 200, JSON.stringify(doc));
+  assert.equal(r.status, 201, JSON.stringify(doc));
   assert.equal(doc.filename, 'biologie-é.pdf');
   assert.equal(doc.page_count, 2);
 
-  const rows = await prisma.$queryRaw`
-    SELECT page, content, vector_dims(embedding) AS dims FROM chunks
-    WHERE document_id = ${doc.id} ORDER BY page`;
+  const rows = await db.query(
+    'SELECT page, content, vector_dims(embedding) AS dims FROM chunks WHERE document_id = $1 ORDER BY page',
+    [doc.id],
+  );
   assert.deepEqual(rows.map((c) => [c.page, c.dims]), [[1, 384], [2, 384]]);
   assert.match(rows[0].content, /chloroplasts/);
   assert.match(rows[1].content, /Mitochondria/);
 
   // another student can neither see nor delete it
   assert.deepEqual(await (await api(other, '/documents')).json(), []);
-  assert.equal((await api(other, `/documents/${doc.id}`, { method: 'DELETE' })).status, 404);
+  assert.equal((await api(other, `/documents/${doc.id}`, { method: 'DELETE' })).status, 403);
 
   assert.equal((await api(owner, `/documents/${doc.id}`, { method: 'DELETE' })).status, 200);
-  assert.equal(await prisma.chunk.count({ where: { documentId: doc.id } }), 0);
+  assert.equal((await db.query('SELECT id FROM chunks WHERE document_id = $1', [doc.id])).length, 0);
 });
 
 test('reads an uploaded image with OCR', async () => {
   const r = await upload(owner, 'note.png', textImage('Ohm law relates voltage'));
-  assert.equal(r.status, 200);
-  const rows = await prisma.chunk.findMany({ where: { documentId: (await r.json()).id } });
+  assert.equal(r.status, 201);
+  const rows = await db.query('SELECT content FROM chunks WHERE document_id = $1', [(await r.json()).id]);
   assert.match(rows[0].content, /voltage/);
 });
 

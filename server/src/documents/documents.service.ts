@@ -1,6 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Document } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { AuditService } from '../audit/audit.service';
+import { AuthUser } from '../auth/auth-user';
+import { Document } from '../database/entities';
 import { chunkText } from './chunk';
 import { EmbeddingService } from './embedding.service';
 import { detectFileType, ExtractionService } from './extraction.service';
@@ -18,19 +21,20 @@ export class DocumentsService {
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
-    private readonly prisma: PrismaService,
+    @InjectRepository(Document) private readonly documents: Repository<Document>,
+    private readonly audit: AuditService,
     private readonly extraction: ExtractionService,
     private readonly embeddings: EmbeddingService,
   ) {}
 
   /** OCR and embedding are memory-hungry, so uploads are processed one at a time. */
-  upload(userId: number, filename: string, data: Buffer) {
-    const result = this.queue.then(() => this.ingest(userId, filename, data));
+  upload(user: AuthUser, filename: string, data: Buffer) {
+    const result = this.queue.then(() => this.ingest(user, filename, data));
     this.queue = result.catch(() => {});
     return result;
   }
 
-  private async ingest(userId: number, filename: string, data: Buffer) {
+  private async ingest(user: AuthUser, filename: string, data: Buffer) {
     const mimeType = detectFileType(data);
     if (!mimeType) throw new BadRequestException('Only PDF, PNG and JPEG files are supported');
 
@@ -40,32 +44,58 @@ export class DocumentsService {
 
     const vectors = await this.embeddings.embed(chunks.map((c) => c.content));
 
-    // one transaction, so a failure never leaves a half-indexed document
-    const document = await this.prisma.$transaction(
-      async (tx) => {
-        const created = await tx.document.create({
-          data: { userId, filename, mimeType, pageCount: pages.length },
-        });
-        for (const [i, chunk] of chunks.entries()) {
-          await tx.$executeRaw`
-            INSERT INTO chunks (document_id, page, content, embedding)
-            VALUES (${created.id}, ${chunk.page}, ${chunk.content}, ${JSON.stringify(vectors[i])}::vector)`;
-        }
-        return created;
-      },
-      { timeout: 60_000 },
-    );
+    // one transaction: a failure never leaves a half-indexed or unlogged document
+    const document = await this.documents.manager.transaction(async (manager) => {
+      const created = await manager.save(
+        manager.create(Document, { userId: user.id, filename, mimeType, pageCount: pages.length }),
+      );
+      for (const [i, chunk] of chunks.entries()) {
+        await manager.query(
+          `INSERT INTO chunks (document_id, page, content, embedding) VALUES ($1, $2, $3, $4::vector)`,
+          [created.id, chunk.page, chunk.content, JSON.stringify(vectors[i])],
+        );
+      }
+      await this.audit.record(manager, user, {
+        action: 'create',
+        entityType: 'document',
+        entityId: created.id,
+        details: filename,
+      });
+      return created;
+    });
     return toDocument(document);
   }
 
   async list(userId: number) {
-    const rows = await this.prisma.document.findMany({ where: { userId }, orderBy: { id: 'desc' } });
+    const rows = await this.documents.find({ where: { userId }, order: { id: 'DESC' } });
     return rows.map(toDocument);
   }
 
-  async remove(userId: number, id: number) {
-    const { count } = await this.prisma.document.deleteMany({ where: { id, userId } });
-    if (!count) throw new NotFoundException('Document not found');
+  private async getOwned(userId: number, id: number) {
+    const document = await this.documents.findOneBy({ id });
+    if (!document) throw new NotFoundException('Document not found');
+    if (document.userId !== userId) throw new ForbiddenException('This document belongs to someone else');
+    return document;
+  }
+
+  async rename(user: AuthUser, id: number, filename: string) {
+    const document = await this.getOwned(user.id, id);
+    const details = `${document.filename} -> ${filename}`;
+    document.filename = filename;
+    return this.documents.manager.transaction(async (manager) => {
+      await manager.save(document);
+      await this.audit.record(manager, user, { action: 'update', entityType: 'document', entityId: id, details });
+      return toDocument(document);
+    });
+  }
+
+  async remove(user: AuthUser, id: number) {
+    const { filename } = await this.getOwned(user.id, id);
+    await this.documents.manager.transaction(async (manager) => {
+      const { affected } = await manager.delete(Document, { id });
+      if (!affected) throw new NotFoundException('Document not found');
+      await this.audit.record(manager, user, { action: 'delete', entityType: 'document', entityId: id, details: filename });
+    });
     return { ok: true };
   }
 }

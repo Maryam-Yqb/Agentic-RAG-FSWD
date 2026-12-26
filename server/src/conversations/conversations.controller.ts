@@ -1,5 +1,7 @@
-import { Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
-import { JwtAuthGuard, UserId } from '../auth/jwt-auth.guard';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { UserId } from '../auth/auth-user';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RenameConversationDto } from './conversation.dto';
 import { ConversationsService } from './conversations.service';
 
 @Controller('conversations')
@@ -13,7 +15,6 @@ export class ConversationsController {
   }
 
   @Post()
-  @HttpCode(200)
   create(@UserId() userId: number) {
     return this.conversations.create(userId);
   }
@@ -21,6 +22,11 @@ export class ConversationsController {
   @Get(':id/messages')
   messages(@UserId() userId: number, @Param('id', ParseIntPipe) id: number) {
     return this.conversations.messages(userId, id);
+  }
+
+  @Patch(':id')
+  rename(@UserId() userId: number, @Param('id', ParseIntPipe) id: number, @Body() body: RenameConversationDto) {
+    return this.conversations.rename(userId, id, body.title);
   }
 
   @Delete(':id')

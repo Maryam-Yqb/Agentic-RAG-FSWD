@@ -1,12 +1,15 @@
-import { CanActivate, createParamDecorator, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { PrismaService } from '../prisma/prisma.service';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from '../database/entities';
+import { AuthUser } from './auth-user';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
-    private readonly prisma: PrismaService,
+    @InjectRepository(User) private readonly users: Repository<User>,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -15,9 +18,10 @@ export class JwtAuthGuard implements CanActivate {
     if (scheme?.toLowerCase() === 'bearer' && token) {
       const payload = await this.jwt.verifyAsync<{ sub: number }>(token).catch(() => null);
       if (payload && Number.isInteger(payload.sub)) {
-        const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
+        // the role is read from the database, so a change applies immediately
+        const user = await this.users.findOneBy({ id: payload.sub });
         if (user) {
-          request.userId = user.id;
+          request.user = { id: user.id, username: user.username, role: user.role } satisfies AuthUser;
           return true;
         }
       }
@@ -25,7 +29,3 @@ export class JwtAuthGuard implements CanActivate {
     throw new UnauthorizedException('Could not validate credentials');
   }
 }
-
-export const UserId = createParamDecorator(
-  (_: unknown, context: ExecutionContext): number => context.switchToHttp().getRequest().userId,
-);

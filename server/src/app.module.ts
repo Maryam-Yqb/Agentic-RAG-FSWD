@@ -3,7 +3,10 @@ import { AuthModule } from './auth/auth.module';
 import { ChatModule } from './chat/chat.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { DocumentsModule } from './documents/documents.module';
-import { PrismaModule } from './prisma/prisma.service';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuditModule } from './audit/audit.module';
+import { databaseOptions } from './database/options';
+import { UsersModule } from './users/users';
 
 @Controller('health')
 class HealthController {
@@ -14,7 +17,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [PrismaModule, AuthModule, ConversationsModule, DocumentsModule, ChatModule],
+  imports: [TypeOrmModule.forRootAsync({ useFactory: databaseOptions }), AuditModule, AuthModule, UsersModule, ConversationsModule, DocumentsModule, ChatModule],
   controllers: [HealthController],
 })
 export class AppModule {}

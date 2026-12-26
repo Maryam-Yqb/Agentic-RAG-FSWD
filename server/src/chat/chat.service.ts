@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConversationsService } from '../conversations/conversations.service';
-import { PrismaService } from '../prisma/prisma.service';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Message } from '../database/entities';
 import { buildCitations, Citation } from './citations';
 import { LlmService } from './llm.service';
 import { directMessages, groundedMessages, NO_DOCUMENTS_ANSWER, NOT_FOUND_ANSWER, Turn } from './prompts';
@@ -14,7 +16,7 @@ export class ChatService {
   private readonly logger = new Logger(ChatService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    @InjectRepository(Message) private readonly messages: Repository<Message>,
     private readonly conversations: ConversationsService,
     private readonly rag: RagService,
     private readonly llm: LlmService,
@@ -26,13 +28,13 @@ export class ChatService {
       ? (await this.conversations.getOwned(userId, conversationId)).id
       : (await this.conversations.create(userId, question.slice(0, 40))).id;
 
-    const recent = await this.prisma.message.findMany({
+    const recent = await this.messages.find({
       where: { conversationId: id },
-      orderBy: { id: 'desc' },
+      order: { id: 'DESC' },
       take: 6,
-      select: { role: true, content: true },
+      select: { id: true, role: true, content: true },
     });
-    await this.prisma.message.create({ data: { conversationId: id, role: 'user', content: question } });
+    await this.messages.insert({ conversationId: id, role: 'user', content: question });
     return { conversationId: id, question, history: recent.reverse() };
   }
 
@@ -62,13 +64,11 @@ export class ChatService {
 
     const citations = route === 'grounded' ? buildCitations(passages, text) : [];
     try {
-      await this.prisma.message.create({
-        data: {
-          conversationId,
-          role: 'assistant',
-          content: text,
-          citations: citations.length ? JSON.stringify(citations) : null,
-        },
+      await this.messages.insert({
+        conversationId,
+        role: 'assistant',
+        content: text,
+        citations: citations.length ? JSON.stringify(citations) : null,
       });
     } catch (e) {
       // the answer is already on screen; a failed save must not break the stream

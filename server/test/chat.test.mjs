@@ -11,7 +11,7 @@ const { createCanvas } = require('@napi-rs/canvas');
 const { AppModule } = require('../dist/app.module');
 const { configureApp } = require('../dist/setup');
 const { LlmService } = require('../dist/chat/llm.service');
-const { PrismaService } = require('../dist/prisma/prisma.service');
+const { DataSource } = require('typeorm');
 
 const names = [`chat_a_${Date.now()}`, `chat_b_${Date.now()}`];
 let app, base, owner, other;
@@ -55,7 +55,7 @@ async function uploadImage(token, filename, words) {
     headers: { Authorization: `Bearer ${token}` },
     body: form,
   });
-  assert.equal(r.status, 200);
+  assert.equal(r.status, 201);
 }
 
 before(async () => {
@@ -92,7 +92,7 @@ beforeEach(() => {
 });
 
 after(async () => {
-  await app.get(PrismaService).user.deleteMany({ where: { username: { in: names } } });
+  await app.get(DataSource).query('DELETE FROM users WHERE username = ANY($1)', [names]);
   await app.close();
 });
 
@@ -112,7 +112,7 @@ test('answers from the documents and cites file and page', async () => {
 
   // another student cannot post into this chat
   const r = await post(other, '/chat/stream', { message: 'hi', conversation_id: reply.conversation_id });
-  assert.equal(r.status, 404);
+  assert.equal(r.status, 403);
 });
 
 test("never searches another student's documents", async () => {

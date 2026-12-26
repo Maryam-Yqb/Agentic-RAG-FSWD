@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { EmbeddingService } from '../documents/embedding.service';
-import { PrismaService } from '../prisma/prisma.service';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Document } from '../database/entities';
 
 export type Passage = {
   id: number;
@@ -35,34 +37,39 @@ export function fuse(rankings: Passage[][], limit = TOP_N): Passage[] {
 @Injectable()
 export class RetrievalService {
   constructor(
-    private readonly prisma: PrismaService,
+    @InjectRepository(Document) private readonly documents: Repository<Document>,
     private readonly embeddings: EmbeddingService,
   ) {}
 
   async hasDocuments(userId: number) {
-    return (await this.prisma.document.count({ where: { userId } })) > 0;
+    return this.documents.existsBy({ userId });
   }
 
   async search(userId: number, query: string): Promise<Passage[]> {
     const [vector] = await this.embeddings.embed([query]);
     const embedding = JSON.stringify(vector);
 
-    const byMeaning = this.prisma.$queryRaw<Passage[]>`
-      SELECT c.id, c.document_id, d.filename, d.mime_type, c.page, c.content
-      FROM chunks c JOIN documents d ON d.id = c.document_id
-      WHERE d.user_id = ${userId}
-      ORDER BY c.embedding <=> ${embedding}::vector
-      LIMIT ${CANDIDATES}`;
+    // raw SQL: TypeORM's query builder has no pgvector or full-text operators
+    const select = `SELECT c.id, c.document_id, d.filename, d.mime_type, c.page, c.content
+      FROM chunks c JOIN documents d ON d.id = c.document_id`;
+
+    const byMeaning = this.documents.query(
+      `${select}
+       WHERE d.user_id = $1
+       ORDER BY c.embedding <=> $2::vector
+       LIMIT ${CANDIDATES}`,
+      [userId, embedding],
+    ) as Promise<Passage[]>;
 
     // match any of the words (not all), then let the rank sort them
-    const byKeyword = this.prisma.$queryRaw<Passage[]>`
-      SELECT c.id, c.document_id, d.filename, d.mime_type, c.page, c.content
-      FROM chunks c
-      JOIN documents d ON d.id = c.document_id,
-      LATERAL (SELECT replace(plainto_tsquery('english', ${query})::text, '&', '|')::tsquery AS q) k
-      WHERE d.user_id = ${userId} AND c.search @@ k.q
-      ORDER BY ts_rank_cd(c.search, k.q) DESC
-      LIMIT ${CANDIDATES}`;
+    const byKeyword = this.documents.query(
+      `${select},
+       LATERAL (SELECT replace(plainto_tsquery('english', $2)::text, '&', '|')::tsquery AS q) k
+       WHERE d.user_id = $1 AND c.search @@ k.q
+       ORDER BY ts_rank_cd(c.search, k.q) DESC
+       LIMIT ${CANDIDATES}`,
+      [userId, query],
+    ) as Promise<Passage[]>;
 
     return fuse(await Promise.all([byMeaning, byKeyword]));
   }
