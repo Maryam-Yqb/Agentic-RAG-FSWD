@@ -16,7 +16,9 @@ const historyText = (history: Turn[]) =>
     : '(no prior conversation)';
 
 const passagesText = (passages: Passage[]) =>
-  passages.map((p, i) => `[Source ${i + 1}: ${p.filename}, page ${p.page}]\n${p.content}`).join('\n\n');
+  passages
+    .map((p, i) => `[Source ${i + 1}: ${p.filename}, ${p.unit_label || 'page'} ${p.page}]\n${p.content}`)
+    .join('\n\n');
 
 export const rewritePrompt = (question: string, history: Turn[]) => `Rewrite the latest message into a
 standalone question, using the conversation history to resolve "it", "that" and follow-ups.

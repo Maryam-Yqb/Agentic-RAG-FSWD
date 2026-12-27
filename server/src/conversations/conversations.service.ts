@@ -3,7 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Conversation, Message } from '../database/entities';
 
-const toConversation = (c: Conversation) => ({ id: c.id, title: c.title, created_at: c.createdAt });
+const toConversation = (c: Conversation) => ({
+  id: c.id,
+  title: c.title,
+  pinned: c.pinned,
+  created_at: c.createdAt,
+});
 
 const toMessage = (m: Message) => ({
   id: m.id,
@@ -21,7 +26,7 @@ export class ConversationsService {
   ) {}
 
   async list(userId: number) {
-    const rows = await this.conversations.find({ where: { userId }, order: { id: 'DESC' } });
+    const rows = await this.conversations.find({ where: { userId }, order: { pinned: 'DESC', id: 'DESC' } });
     return rows.map(toConversation);
   }
 
@@ -37,9 +42,10 @@ export class ConversationsService {
     return conversation;
   }
 
-  async rename(userId: number, id: number, title: string) {
+  async update(userId: number, id: number, changes: { title?: string; pinned?: boolean }) {
     const conversation = await this.getOwned(userId, id);
-    conversation.title = title;
+    if (changes.title !== undefined) conversation.title = changes.title;
+    if (changes.pinned !== undefined) conversation.pinned = changes.pinned;
     return toConversation(await this.conversations.save(conversation));
   }
 

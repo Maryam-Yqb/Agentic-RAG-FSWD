@@ -90,7 +90,9 @@ test('indexes text and scanned pages with their page numbers', async () => {
   assert.match(rows[1].content, /Mitochondria/);
 
   // another student can neither see nor delete it
-  assert.deepEqual(await (await api(other, '/documents')).json(), []);
+  const otherDocs = await (await api(other, '/documents')).json();
+  assert.ok(!otherDocs.some((d) => d.id === doc.id));
+  assert.ok(otherDocs.every((d) => d.is_shared));
   assert.equal((await api(other, `/documents/${doc.id}`, { method: 'DELETE' })).status, 403);
 
   assert.equal((await api(owner, `/documents/${doc.id}`, { method: 'DELETE' })).status, 200);

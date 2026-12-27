@@ -1,17 +1,76 @@
-import React from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import React, { useEffect, useRef } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 import useAsync from "../hooks/useAsync.js";
 import { useToast } from "../context/ToastContext.jsx";
 import {
-  card, ConfirmButton, ErrorMessage, Loading, Page, secondaryButton,
+  Badge,
+  card,
+  ConfirmButton,
+  ErrorMessage,
+  Loading,
+  Page,
+  secondaryButton,
 } from "../components/ui.jsx";
 import * as api from "../api/client.js";
 
+function docTypeLabel(mimeType) {
+  if (mimeType === "application/pdf") return "PDF";
+  if (mimeType.includes("wordprocessingml")) return "DOCX";
+  if (mimeType.includes("presentationml")) return "PPTX";
+  if (mimeType === "text/plain") return "TXT";
+  return "Image";
+}
+
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function renderHighlighted(content, highlightText) {
+  const needle = (highlightText || "").trim();
+  if (!needle) return content;
+
+  // Match full snippet or its leading phrase with flexible whitespace
+  const candidates = [needle, needle.slice(0, 80).trim()].filter((s) => s.length >= 4);
+  for (const cand of candidates) {
+    const pattern = new RegExp(`(${escapeRegExp(cand).replace(/\s+/g, "\\s+")})`, "i");
+    const match = pattern.exec(content);
+    if (match) {
+      const start = match.index;
+      const end = start + match[0].length;
+      return (
+        <>
+          {content.slice(0, start)}
+          <mark className="rounded bg-indigo-500/35 px-1 py-0.5 text-indigo-100 ring-1 ring-indigo-400/40">
+            {content.slice(start, end)}
+          </mark>
+          {content.slice(end)}
+        </>
+      );
+    }
+  }
+  return content;
+}
+
 export default function DocumentDetails() {
   const { id } = useParams();
+  const [params] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
+  const { profile } = useAuth();
+  const isAdmin = profile?.role === "admin";
   const toast = useToast();
   const { data, loading, error } = useAsync(() => api.getDocument(id), [id]);
+
+  const targetUnit = Number(params.get("unit")) || null;
+  const highlightText = location.state?.highlightText || "";
+  const targetRef = useRef(null);
+
+  useEffect(() => {
+    if (data && targetUnit && targetRef.current) {
+      targetRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [data, targetUnit]);
 
   if (loading) return <Page title="Document"><Loading /></Page>;
   if (error) {
@@ -33,27 +92,55 @@ export default function DocumentDetails() {
     }
   };
 
+  const unit = data.unit_label || "page";
+  const canEdit = !data.is_shared || isAdmin;
+  let assignedRef = false;
+
   return (
     <Page
       title={data.filename}
       actions={
-        <>
-          <Link to={`/documents/${data.id}/edit`} className={secondaryButton}>Edit</Link>
-          <ConfirmButton onConfirm={remove} />
-        </>
+        canEdit ? (
+          <>
+            <Link to={`/documents/${data.id}/edit`} className={secondaryButton}>Edit</Link>
+            <ConfirmButton onConfirm={remove} />
+          </>
+        ) : null
       }
     >
-      <p className="text-sm text-neutral-400">
-        {data.mime_type === "application/pdf" ? "PDF" : "Image"} · {data.page_count} page
-        {data.page_count > 1 ? "s" : ""} · uploaded {new Date(data.created_at).toLocaleString()}
-      </p>
-      <h2 className="font-medium">Text read from this document</h2>
-      {data.passages.map((p) => (
-        <article key={p.id} className={card}>
-          <h3 className="mb-1 text-xs font-semibold uppercase text-neutral-500">Page {p.page}</h3>
-          <p className="whitespace-pre-wrap break-words text-sm text-neutral-300">{p.content}</p>
-        </article>
-      ))}
+      <div className="flex flex-wrap items-center gap-2.5 text-sm text-neutral-400">
+        <Badge tone="indigo">{docTypeLabel(data.mime_type)}</Badge>
+        {data.is_shared && <Badge tone="emerald">Shared</Badge>}
+        <span>{data.page_count} {unit}{data.page_count > 1 ? "s" : ""}</span>
+        <span>·</span>
+        <span>Uploaded {new Date(data.created_at).toLocaleString()}</span>
+      </div>
+
+      <h2 className="text-base font-semibold text-neutral-100">Extracted text</h2>
+      <div className="space-y-3">
+        {data.passages.map((p) => {
+          const isTarget = targetUnit === p.page;
+          const attachRef = isTarget && !assignedRef;
+          if (attachRef) assignedRef = true;
+          return (
+            <article
+              key={p.id}
+              id={`unit-${p.page}`}
+              ref={attachRef ? targetRef : undefined}
+              className={`${card} ${
+                isTarget ? "border-indigo-500/70 bg-indigo-950/15 ring-1 ring-indigo-500/30" : ""
+              }`}
+            >
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-indigo-400">
+                {unit} {p.page}
+              </h3>
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-neutral-300">
+                {isTarget ? renderHighlighted(p.content, highlightText) : p.content}
+              </p>
+            </article>
+          );
+        })}
+      </div>
     </Page>
   );
 }

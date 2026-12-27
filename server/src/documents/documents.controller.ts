@@ -27,7 +27,7 @@ export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}
 
   @Post()
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 1 } }))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 2 } }))
   upload(
     @CurrentUser() user: AuthUser,
     @Body() body: UploadDocumentDto,
@@ -36,7 +36,7 @@ export class DocumentsController {
     if (!file) throw new BadRequestException('Attach a file in the "file" field');
     // multer reads the name as latin1; browsers send UTF-8
     const filename = body.filename || Buffer.from(file.originalname, 'latin1').toString('utf8');
-    return this.documents.upload(user, filename, file.buffer);
+    return this.documents.upload(user, filename, file.buffer, { isShared: body.shared });
   }
 
   @Get()

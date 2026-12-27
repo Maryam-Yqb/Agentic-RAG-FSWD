@@ -1,13 +1,25 @@
+import { DOCX_MIME, PPTX_MIME, UnitLabel } from '../documents/extraction.service';
 import type { Passage } from './retrieval.service';
+
+export type DocType = 'pdf' | 'image' | 'docx' | 'pptx' | 'txt';
 
 export type Citation = {
   index: number;
   document_id: number;
   source: string;
   page: number;
-  doc_type: 'pdf' | 'image';
+  unit: UnitLabel;
+  doc_type: DocType;
   text: string;
 };
+
+function toDocType(mimeType: string): DocType {
+  if (mimeType === 'application/pdf') return 'pdf';
+  if (mimeType === DOCX_MIME) return 'docx';
+  if (mimeType === PPTX_MIME) return 'pptx';
+  if (mimeType === 'text/plain') return 'txt';
+  return 'image';
+}
 
 /**
  * Lists the passages the answer refers to, keeping the numbers used in the
@@ -24,7 +36,8 @@ export function buildCitations(passages: Passage[], answer: string): Citation[] 
     document_id: p.document_id,
     source: p.filename,
     page: p.page,
-    doc_type: p.mime_type === 'application/pdf' ? ('pdf' as const) : ('image' as const),
+    unit: p.unit_label ?? 'page',
+    doc_type: toDocType(p.mime_type),
     text: p.content,
   }));
   const cited = all.filter((c) => used.has(c.index));

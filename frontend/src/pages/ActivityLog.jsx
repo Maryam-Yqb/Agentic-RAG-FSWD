@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import useAsync from "../hooks/useAsync.js";
-import { card, ErrorMessage, Loading, Page, secondaryButton } from "../components/ui.jsx";
+import { Badge, card, EmptyState, ErrorMessage, Loading, Page, secondaryButton } from "../components/ui.jsx";
+import { AuditLogIcon } from "../components/Icons.jsx";
 import * as api from "../api/client.js";
 
 const PAGE_SIZE = 20;
-const COLORS = { create: "text-emerald-300", update: "text-amber-300", delete: "text-red-300" };
+const TONES = { create: "emerald", update: "amber", delete: "red" };
 
 export default function ActivityLog() {
   const [offset, setOffset] = useState(0);
@@ -14,29 +15,45 @@ export default function ActivityLog() {
   );
 
   return (
-    <Page title="Activity log" actions={<button onClick={reload} className={secondaryButton}>Refresh</button>}>
+    <Page
+      title="Audit Log"
+      subtitle="Server-side trail of create, update, and delete actions."
+      actions={<button onClick={reload} className={secondaryButton}>Refresh</button>}
+    >
       {loading && <Loading />}
       {error && <ErrorMessage message={error} onRetry={reload} />}
-      {data?.total === 0 && <p className="text-sm text-neutral-500">Nothing has been recorded yet.</p>}
+      {data?.total === 0 && (
+        <EmptyState
+          icon={<AuditLogIcon size={20} />}
+          title="No activity recorded yet"
+          description="Actions performed by users will appear here."
+        />
+      )}
       {data && data.total > 0 && (
         <>
-          <div className={`${card} overflow-x-auto`}>
+          <div className={`${card} overflow-x-auto p-0`}>
             <table className="w-full min-w-[36rem] text-left text-sm">
-              <thead className="text-neutral-400">
+              <thead className="border-b border-neutral-800 bg-neutral-900/90 text-xs uppercase tracking-wider text-neutral-400">
                 <tr>
                   {["When", "Who", "Action", "Record", "Details"].map((h) => (
-                    <th key={h} scope="col" className="py-2 pr-4 font-medium">{h}</th>
+                    <th key={h} scope="col" className="px-4 py-3 font-medium">{h}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-800">
+              <tbody className="divide-y divide-neutral-800/80">
                 {data.items.map((e) => (
-                  <tr key={e.id}>
-                    <td className="whitespace-nowrap py-2 pr-4">{new Date(e.created_at).toLocaleString()}</td>
-                    <td className="py-2 pr-4">{e.actor}</td>
-                    <td className={`py-2 pr-4 ${COLORS[e.action]}`}>{e.action}</td>
-                    <td className="whitespace-nowrap py-2 pr-4">{e.entity_type} #{e.entity_id}</td>
-                    <td className="break-all py-2">{e.details}</td>
+                  <tr key={e.id} className="hover:bg-neutral-800/30">
+                    <td className="whitespace-nowrap px-4 py-3 text-neutral-300">
+                      {new Date(e.created_at).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-neutral-200">{e.actor}</td>
+                    <td className="px-4 py-3">
+                      <Badge tone={TONES[e.action] || "neutral"}>{e.action}</Badge>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-neutral-300">
+                      {e.entity_type} #{e.entity_id}
+                    </td>
+                    <td className="break-all px-4 py-3 text-neutral-400">{e.details}</td>
                   </tr>
                 ))}
               </tbody>
@@ -47,8 +64,11 @@ export default function ActivityLog() {
               Newer
             </button>
             <span>{offset + 1}–{offset + data.items.length} of {data.total}</span>
-            <button className={secondaryButton} disabled={offset + PAGE_SIZE >= data.total}
-              onClick={() => setOffset(offset + PAGE_SIZE)}>
+            <button
+              className={secondaryButton}
+              disabled={offset + PAGE_SIZE >= data.total}
+              onClick={() => setOffset(offset + PAGE_SIZE)}
+            >
               Older
             </button>
           </div>

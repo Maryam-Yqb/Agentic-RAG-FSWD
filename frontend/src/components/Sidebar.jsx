@@ -1,15 +1,28 @@
-import React, { useState } from "react";
-import { field } from "./ui.jsx";
+import React, { useEffect, useState } from "react";
+import { EditIcon, MoreVerticalIcon, PinIcon, TrashIcon } from "./Icons.jsx";
+import { button, field, secondaryButton } from "./ui.jsx";
 
 /** The list of chats: always visible on wide screens, a drop-down on phones. */
-export default function Sidebar({ conversations, activeId, onSelect, onNewChat, onRename, onDelete }) {
+export default function Sidebar({ conversations, activeId, onSelect, onNewChat, onRename, onPin, onDelete }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [armed, setArmed] = useState(null);
+  const [menuId, setMenuId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [filter, setFilter] = useState("");
+
+  useEffect(() => {
+    if (menuId === null) return undefined;
+    const close = () => {
+      setMenuId(null);
+      setConfirmDeleteId(null);
+    };
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [menuId]);
 
   const choose = (id) => {
     setOpen(false);
+    setMenuId(null);
     onSelect(id);
   };
 
@@ -28,12 +41,12 @@ export default function Sidebar({ conversations, activeId, onSelect, onNewChat, 
       <div className="flex gap-2">
         <button
           onClick={() => { setOpen(false); onNewChat(); }}
-          className="flex-1 rounded-lg bg-indigo-600 py-2 text-sm font-medium hover:bg-indigo-500"
+          className={`${button} flex-1`}
         >
           + New Chat
         </button>
         <button
-          className="rounded-lg border border-neutral-700 px-3 text-sm md:hidden"
+          className={`${secondaryButton} md:hidden`}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
@@ -43,7 +56,7 @@ export default function Sidebar({ conversations, activeId, onSelect, onNewChat, 
 
       <div className={`${open ? "flex" : "hidden"} mt-3 max-h-64 min-h-0 flex-1 flex-col md:flex md:max-h-none`}>
         <input
-          className={`${field} mb-2`}
+          className={`${field} mb-2.5`}
           placeholder="Search chats"
           aria-label="Search chats"
           value={filter}
@@ -53,8 +66,10 @@ export default function Sidebar({ conversations, activeId, onSelect, onNewChat, 
           {shown.map((c) => (
             <li
               key={c.id}
-              className={`group flex items-center gap-1 rounded-lg px-2 text-sm ${
-                c.id === activeId ? "bg-neutral-800" : "hover:bg-neutral-900"
+              className={`group relative flex items-center gap-1 rounded-lg px-2.5 text-sm transition-colors ${
+                c.id === activeId
+                  ? "bg-indigo-600/15 text-indigo-200 ring-1 ring-inset ring-indigo-500/30"
+                  : "text-neutral-300 hover:bg-neutral-900"
               }`}
             >
               {editing?.id === c.id ? (
@@ -71,31 +86,103 @@ export default function Sidebar({ conversations, activeId, onSelect, onNewChat, 
                 </form>
               ) : (
                 <>
-                  <button onClick={() => choose(c.id)} className="min-w-0 flex-1 truncate py-2 text-left">
-                    {c.title}
-                  </button>
                   <button
-                    onClick={() => setEditing({ id: c.id, title: c.title })}
-                    aria-label={`Rename ${c.title}`}
-                    className="px-1 text-neutral-500 hover:text-indigo-400 md:opacity-0 md:focus:opacity-100 md:group-hover:opacity-100"
+                    onClick={() => choose(c.id)}
+                    className="flex min-w-0 flex-1 items-center gap-1.5 py-2 text-left"
                   >
-                    ✎
+                    {c.pinned && (
+                      <PinIcon size={13} className="shrink-0 text-indigo-400" />
+                    )}
+                    <span className="truncate">{c.title}</span>
                   </button>
-                  <button
-                    onClick={() => (armed === c.id ? onDelete(c.id) : setArmed(c.id))}
-                    onBlur={() => setArmed(null)}
-                    aria-label={`${armed === c.id ? "Confirm delete" : "Delete"} ${c.title}`}
-                    className={`px-1 hover:text-red-400 md:focus:opacity-100 md:group-hover:opacity-100 ${
-                      armed === c.id ? "text-red-400" : "text-neutral-500 md:opacity-0"
-                    }`}
-                  >
-                    {armed === c.id ? "Sure?" : "✕"}
-                  </button>
+
+                  <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      aria-label={`Actions for ${c.title}`}
+                      aria-expanded={menuId === c.id}
+                      onClick={() => {
+                        setConfirmDeleteId(null);
+                        setMenuId((prev) => (prev === c.id ? null : c.id));
+                      }}
+                      className={`rounded p-1 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 ${
+                        menuId === c.id ? "bg-neutral-800 text-neutral-100" : "md:opacity-0 md:focus:opacity-100 md:group-hover:opacity-100"
+                      }`}
+                    >
+                      <MoreVerticalIcon size={15} />
+                    </button>
+
+                    {menuId === c.id && (
+                      <div
+                        role="menu"
+                        className="absolute right-0 top-8 z-30 w-40 rounded-xl border border-neutral-800 bg-neutral-900 p-1 shadow-xl shadow-black/50"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuId(null);
+                            setEditing({ id: c.id, title: c.title });
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-neutral-200 hover:bg-neutral-800"
+                        >
+                          <EditIcon size={14} />
+                          <span>Rename</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuId(null);
+                            onPin(c.id, !c.pinned);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-neutral-200 hover:bg-neutral-800"
+                        >
+                          <PinIcon size={14} />
+                          <span>{c.pinned ? "Unpin" : "Pin"}</span>
+                        </button>
+                        {confirmDeleteId === c.id ? (
+                          <div className="mt-0.5 space-y-1 border-t border-neutral-800 pt-1">
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setMenuId(null);
+                                setConfirmDeleteId(null);
+                                onDelete(c.id);
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg bg-red-950/70 px-2.5 py-1.5 text-left text-xs font-medium text-red-300 hover:bg-red-900/60"
+                            >
+                              <TrashIcon size={14} />
+                              <span>Confirm delete</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="w-full rounded-lg px-2.5 py-1 text-left text-xs text-neutral-400 hover:bg-neutral-800"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => setConfirmDeleteId(c.id)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-red-400 hover:bg-neutral-800"
+                          >
+                            <TrashIcon size={14} />
+                            <span>Delete</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </>
               )}
             </li>
           ))}
-          {shown.length === 0 && <li className="px-2 text-xs text-neutral-500">No chats.</li>}
+          {shown.length === 0 && <li className="px-2 py-2 text-xs text-neutral-500">No chats found.</li>}
         </ul>
       </div>
     </aside>

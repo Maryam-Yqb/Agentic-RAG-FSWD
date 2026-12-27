@@ -88,3 +88,28 @@ test('enforces the signup rules and returns the profile', async () => {
   assert.ok(me.body.created_at);
   assert.ok(!('hashedPassword' in me.body));
 });
+
+test('pins and unpins conversations and sorts pinned chats first', async () => {
+  const token = (await call('POST', '/auth/login', { body: { username: names[0], password } })).body.access_token;
+  const older = (await call('POST', '/conversations/', { token })).body;
+  const newer = (await call('POST', '/conversations/', { token })).body;
+  assert.equal(older.pinned, false);
+
+  const pinned = await call('PATCH', `/conversations/${older.id}`, { token, body: { pinned: true } });
+  assert.equal(pinned.status, 200);
+  assert.equal(pinned.body.pinned, true);
+
+  const list = (await call('GET', '/conversations/', { token })).body;
+  assert.equal(list[0].id, older.id);
+  assert.equal(list[1].id, newer.id);
+
+  const unpinned = await call('PATCH', `/conversations/${older.id}`, { token, body: { pinned: false } });
+  assert.equal(unpinned.status, 200);
+  assert.equal(unpinned.body.pinned, false);
+
+  const listAfter = (await call('GET', '/conversations/', { token })).body;
+  assert.equal(listAfter[0].id, newer.id);
+
+  assert.equal((await call('DELETE', `/conversations/${older.id}`, { token })).status, 200);
+  assert.equal((await call('DELETE', `/conversations/${newer.id}`, { token })).status, 200);
+});

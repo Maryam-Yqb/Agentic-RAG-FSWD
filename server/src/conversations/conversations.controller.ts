@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { UserId } from '../auth/auth-user';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RenameConversationDto } from './conversation.dto';
+import { UpdateConversationDto } from './conversation.dto';
 import { ConversationsService } from './conversations.service';
 
 @Controller('conversations')
@@ -25,8 +25,11 @@ export class ConversationsController {
   }
 
   @Patch(':id')
-  rename(@UserId() userId: number, @Param('id', ParseIntPipe) id: number, @Body() body: RenameConversationDto) {
-    return this.conversations.rename(userId, id, body.title);
+  update(@UserId() userId: number, @Param('id', ParseIntPipe) id: number, @Body() body: UpdateConversationDto) {
+    if (body.title === undefined && body.pinned === undefined) {
+      throw new BadRequestException('Provide title or pinned');
+    }
+    return this.conversations.update(userId, id, body);
   }
 
   @Delete(':id')

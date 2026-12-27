@@ -81,6 +81,12 @@ export async function renameConversation(id, title) {
   return r.json();
 }
 
+export async function pinConversation(id, pinned) {
+  const r = await authFetch(`/conversations/${id}`, json("PATCH", { pinned }));
+  if (!r.ok) await parseErrorOrThrow(r, "Failed to update chat");
+  return r.json();
+}
+
 const json = (method, body) => ({
   method,
   headers: { "Content-Type": "application/json" },
@@ -102,9 +108,10 @@ export function listDocuments({ search = "", type = "" } = {}) {
 
 export const getDocument = (id) => read(`/documents/${id}`, {}, "Failed to load the document");
 
-export function uploadDocument(file, filename) {
+export function uploadDocument(file, filename, shared = false) {
   const body = new FormData();
   if (filename) body.append("filename", filename);
+  if (shared) body.append("shared", "true");
   body.append("file", file);
   return read("/documents", { method: "POST", body }, "Upload failed");
 }

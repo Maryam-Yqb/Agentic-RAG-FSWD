@@ -1,8 +1,12 @@
 # Study Chat: Agentic RAG over your own documents
 
-Upload PDFs and images, then ask questions about them. Text is extracted page by
-page (with OCR for images and scanned pages), and every answer cites the file and
-page it came from. Each user has private documents and chat history.
+Upload PDFs, Word documents (DOCX), PowerPoint slides (PPTX), plain text (TXT),
+and images, or query the preloaded shared knowledge base without uploading
+anything. Text is extracted by page, slide, or section (with OCR for images,
+scanned PDF pages, and images embedded inside DOCX/PPTX), and every answer
+cites the file and page, slide, or section it came from. Private uploads stay
+private to each user; shared knowledge base documents are visible to everyone
+and managed by admins.
 
 - `server/`: NestJS, PostgreSQL + pgvector, LangGraph.js, Groq
 - `frontend/`: React (Vite)
@@ -36,6 +40,35 @@ The first upload downloads the embedding model, so it takes longer than later on
 If port 8000 is taken, set `PORT` in `server/.env` and start the frontend with
 `API_URL=http://localhost:<port> npm run dev`.
 
+## Shared Knowledge Base (`npm run ingest`)
+
+Place shared study materials (PDF, DOCX, PPTX, TXT, PNG, JPG/JPEG) inside
+`server/knowledge-base/` (subfolders supported). Then run:
+
+```bash
+cd server
+npm run ingest
+```
+
+- **No page or file size limit** for `npm run ingest` (supports large textbooks).
+- **Idempotent**: already-ingested files are skipped automatically.
+- **Transactional & resilient**: each file is saved in a single database
+  transaction (with an audit log entry); if one file fails, no partial data is
+  left behind, ingestion continues, and a summary of added, skipped, and
+  failed files is printed.
+- **Docker**: mount your local knowledge base folder into the container and run
+  the ingest script against the same database:
+
+```bash
+# Using a built image / running container:
+docker run --rm --network host --env-file server/.env \
+  -v "$(pwd)/server/knowledge-base:/app/knowledge-base" \
+  <image-name> node dist/database/ingest.js
+
+# Or inside an already running app container:
+docker exec -it <container-name> node dist/database/ingest.js
+```
+
 ## Demo accounts
 
 | Role | Username | Password |
@@ -44,7 +77,14 @@ If port 8000 is taken, set `PORT` in `server/.env` and start the frontend with
 | User | `student` | `Student1234` |
 
 Local demos only. With `NODE_ENV=production` the seed script requires
-`SEED_ADMIN_PASSWORD` and `SEED_USER_PASSWORD`.
+`SEED_ADMIN_PASSWORD` and `SEED_USER_PASSWORD`. In development (`vite`), the
+login page also includes **Demo Student** and **Demo Admin** quick-login buttons.
+
+## UI Highlights
+
+- **Chat management**: `⋮` menu on each chat with Rename, Pin/Unpin (persisted in PostgreSQL), and Delete with confirmation, plus a sidebar search modal (`Ctrl+K` / `Cmd+K`) showing recent chats with dates and live filtering.
+- **Citation jump-to-source**: clicking **Open document** from a citation scrolls to the exact page, slide, or section and highlights the cited text.
+- **Admin sidebar**: **Users** (role management) and **Audit Log** appear in the sidebar for admin accounts.
 
 ## Tests
 
@@ -69,12 +109,14 @@ npx newman@6 run postman/StudyChat.postman_collection.json --working-dir .
 ## How a question is answered
 
 1. **Rewrite** the message into a standalone question using the chat history.
-2. **Route**: small talk is answered directly; anything factual searches your documents.
+2. **Route**: small talk is answered directly; anything factual searches your
+   private documents and the shared knowledge base.
 3. **Retrieve** by meaning (pgvector) and by keyword (PostgreSQL full-text search),
    then merge the two rankings with Reciprocal Rank Fusion.
 4. **Grade** the passages. If they are not enough, improve the query and search
    again, up to `MAX_RETRIES` times.
-5. **Answer** from the passages, streamed to the browser with citations.
+5. **Answer** from the passages, streamed to the browser with citations showing
+   the file name and page, slide, or section.
 
 ## API
 
@@ -84,7 +126,7 @@ All routes are under `/api`. Everything except signup, login and health needs
 | Route | Purpose |
 |-------|---------|
 | `POST /auth/signup`, `POST /auth/login`, `GET /auth/me` | Accounts |
-| `GET, POST /documents`, `GET, PATCH, DELETE /documents/:id` | Documents (`?search=`, `?type=pdf\|image`) |
+| `GET, POST /documents`, `GET, PATCH, DELETE /documents/:id` | Documents (`?search=`, `?type=pdf\|docx\|pptx\|txt\|image`, `shared=true` for Admin) |
 | `GET, POST /conversations`, `PATCH, DELETE /conversations/:id` | Chats |
 | `GET /conversations/:id/messages` | Chat history |
 | `POST /chat/stream` | Ask a question (server-sent events) |
@@ -106,6 +148,7 @@ of memory.
 
 ## Limits
 
-- PDF, PNG and JPEG files, up to 20 MB and 100 pages.
-- OCR reads English only, and only runs on PDF pages with almost no selectable text.
+- Browser uploads: PDF, DOCX, PPTX, TXT, PNG and JPEG files, up to 20 MB and 100 PDF pages.
+- CLI `npm run ingest`: no page or file size limit.
+- OCR reads English only, and runs on images, PDF pages with almost no selectable text, and images embedded in DOCX/PPTX files.
 - Uploaded files are not stored, only their extracted text.

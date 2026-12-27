@@ -85,7 +85,7 @@ test('records authorized changes and nothing for unauthorized ones', async () =>
     assert.equal((await call(method, `/documents/${doc.id}`, { body })).status, 401);
   }
   assert.equal((await call('PATCH', `/documents/${doc.id}`, { token: owner, body: { filename: '  ' } })).status, 400);
-  assert.equal((await call('GET', '/documents', { token: owner })).body[0].filename, 'biology.png');
+  assert.equal((await call('GET', `/documents/${doc.id}`, { token: owner })).body.filename, 'biology.png');
 
   assert.equal((await call('DELETE', `/documents/${doc.id}`, { token: owner })).status, 200);
   const log = await entries(doc.id);

@@ -11,7 +11,8 @@
     "dev": "tsc -p tsconfig.build.json && node --watch dist/main.js",
     "db:migrate": "npm run build && typeorm migration:run -d dist/database/data-source.js",
     "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs",
-    "seed": "npm run build && node dist/database/seed.js"
+    "seed": "npm run build && node dist/database/seed.js",
+    "ingest": "npm run build && node dist/database/ingest.js"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
@@ -28,7 +29,9 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.10",
+    "fast-xml-parser": "^5.12.2",
     "groq-sdk": "^1.6.0",
+    "jszip": "^3.10.2",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",

@@ -3,12 +3,14 @@ import { EmbeddingService } from '../documents/embedding.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Document } from '../database/entities';
+import type { UnitLabel } from '../documents/extraction.service';
 
 export type Passage = {
   id: number;
   document_id: number;
   filename: string;
   mime_type: string;
+  unit_label: UnitLabel;
   page: number;
   content: string;
 };
@@ -33,7 +35,7 @@ export function fuse(rankings: Passage[][], limit = TOP_N): Passage[] {
     .map((entry) => entry.passage);
 }
 
-/** Hybrid search. Both queries are restricted to the asking user's documents. */
+/** Hybrid search across the asking user's private documents and the shared knowledge base. */
 @Injectable()
 export class RetrievalService {
   constructor(
@@ -42,7 +44,7 @@ export class RetrievalService {
   ) {}
 
   async hasDocuments(userId: number) {
-    return this.documents.existsBy({ userId });
+    return this.documents.exists({ where: [{ userId }, { isShared: true }] });
   }
 
   async search(userId: number, query: string): Promise<Passage[]> {
@@ -50,12 +52,12 @@ export class RetrievalService {
     const embedding = JSON.stringify(vector);
 
     // raw SQL: TypeORM's query builder has no pgvector or full-text operators
-    const select = `SELECT c.id, c.document_id, d.filename, d.mime_type, c.page, c.content
+    const select = `SELECT c.id, c.document_id, d.filename, d.mime_type, d.unit_label, c.page, c.content
       FROM chunks c JOIN documents d ON d.id = c.document_id`;
 
     const byMeaning = this.documents.query(
       `${select}
-       WHERE d.user_id = $1
+       WHERE (d.user_id = $1 OR d.is_shared = true)
        ORDER BY c.embedding <=> $2::vector
        LIMIT ${CANDIDATES}`,
       [userId, embedding],
@@ -65,7 +67,7 @@ export class RetrievalService {
     const byKeyword = this.documents.query(
       `${select},
        LATERAL (SELECT replace(plainto_tsquery('english', $2)::text, '&', '|')::tsquery AS q) k
-       WHERE d.user_id = $1 AND c.search @@ k.q
+       WHERE (d.user_id = $1 OR d.is_shared = true) AND c.search @@ k.q
        ORDER BY ts_rank_cd(c.search, k.q) DESC
        LIMIT ${CANDIDATES}`,
       [userId, query],

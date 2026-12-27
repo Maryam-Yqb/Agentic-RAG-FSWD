@@ -48,8 +48,18 @@ export class Document {
   id!: number;
 
   @Index()
-  @Column({ name: 'user_id' })
-  userId!: number;
+  @Column({ name: 'user_id', type: 'int', nullable: true })
+  userId!: number | null;
+
+  @Index()
+  @Column({ name: 'is_shared', type: 'boolean', default: false })
+  isShared!: boolean;
+
+  @Column({ name: 'source_path', type: 'text', nullable: true })
+  sourcePath!: string | null;
+
+  @Column({ name: 'unit_label', type: 'text', default: 'page' })
+  unitLabel!: 'page' | 'slide' | 'section';
 
   @Column({ type: 'text' })
   filename!: string;
@@ -63,9 +73,9 @@ export class Document {
   @createdAt()
   createdAt!: Date;
 
-  @ManyToOne(() => User, (user) => user.documents, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, (user) => user.documents, { onDelete: 'CASCADE', nullable: true })
   @JoinColumn({ name: 'user_id' })
-  user?: Relation<User>;
+  user?: Relation<User> | null;
 
   @OneToMany(() => Chunk, (chunk) => chunk.document)
   chunks?: Relation<Chunk[]>;
@@ -106,6 +116,9 @@ export class Conversation {
 
   @Column({ type: 'text', default: 'New Chat' })
   title!: string;
+
+  @Column({ type: 'boolean', default: false })
+  pinned!: boolean;
 
   @createdAt()
   createdAt!: Date;

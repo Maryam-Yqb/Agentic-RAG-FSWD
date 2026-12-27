@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class RenameDocumentDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
@@ -16,6 +16,11 @@ export class UploadDocumentDto {
   @IsString()
   @MaxLength(200)
   filename?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  shared?: boolean;
 }
 
 export class ListDocumentsDto {
@@ -25,6 +30,6 @@ export class ListDocumentsDto {
   search?: string;
 
   @IsOptional()
-  @IsIn(['pdf', 'image'])
-  type?: 'pdf' | 'image';
+  @IsIn(['pdf', 'image', 'docx', 'pptx', 'txt'])
+  type?: 'pdf' | 'image' | 'docx' | 'pptx' | 'txt';
 }

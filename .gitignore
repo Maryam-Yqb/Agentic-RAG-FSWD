@@ -10,3 +10,7 @@ dist/
 .vscode/
 .DS_Store
 .kiro/
+
+# shared knowledge base contents (ignored by default)
+server/knowledge-base/*
+!server/knowledge-base/.gitkeep
