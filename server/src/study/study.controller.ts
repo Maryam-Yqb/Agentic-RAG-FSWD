@@ -49,6 +49,20 @@ export class StudyController {
     return this.study.studyGuide(userId, id);
   }
 
+  @Post('documents/:id/mindmap')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('mindmap', 10, 60)
+  mindMap(@UserId() userId: number, @Param('id', ParseIntPipe) id: number) {
+    return this.study.mindMap(userId, id);
+  }
+
+  @Post('documents/:id/audio')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('audio', 10, 60)
+  audioOverview(@UserId() userId: number, @Param('id', ParseIntPipe) id: number) {
+    return this.study.audioOverview(userId, id);
+  }
+
   @Post('bookmarks')
   createBookmark(@UserId() userId: number, @Body() body: CreateBookmarkDto) {
     return this.study.createBookmark(userId, body);

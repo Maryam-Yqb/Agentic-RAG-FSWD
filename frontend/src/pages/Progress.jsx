@@ -10,7 +10,7 @@ const total = (d) => KINDS.reduce((sum, [k]) => sum + d[k], 0);
 const dayLabel = (day) => new Date(`${day}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
 /** One series of columns; each shows its details on hover or keyboard focus. */
-function Columns({ items, max, label }) {
+export function Columns({ items, max, label }) {
   return (
     <div role="list" aria-label={label} className="flex h-40 items-end gap-0.5 border-b border-neutral-800">
       {items.map((item) => (

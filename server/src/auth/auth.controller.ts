@@ -1,8 +1,10 @@
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit';
-import { Body, Controller, Delete, Get, HttpCode, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { AuthUser, CurrentUser } from './auth-user';
 import { AuthService } from './auth.service';
+import { ForgotPasswordDto, GoogleDto, ResetPasswordDto, SetEmailDto, TokenDto } from './account.dto';
+import { AccountService } from './account.service';
 import { ChangePasswordDto, ChangeUsernameDto, CredentialsDto, DeleteAccountDto, SignupDto } from './credentials.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
@@ -10,7 +12,10 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 @ApiBearerAuth()
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly account: AccountService,
+  ) {}
 
   @Post('signup')
   @UseGuards(RateLimitGuard)
@@ -29,8 +34,51 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  me(@CurrentUser() { id, username, role, createdAt }: AuthUser) {
-    return { id, username, role, created_at: createdAt };
+  me(@CurrentUser() { id }: AuthUser) {
+    return this.account.me(id);
+  }
+
+  /** What the sign-in pages may offer. */
+  @Get('options')
+  options() {
+    return this.account.options();
+  }
+
+  @Put('email')
+  @UseGuards(JwtAuthGuard, RateLimitGuard)
+  @RateLimit('email', 5, 3600)
+  setEmail(@CurrentUser() { id }: AuthUser, @Body() body: SetEmailDto) {
+    return this.account.setEmail(id, body.email, body.password);
+  }
+
+  @Post('email/verify')
+  @HttpCode(200)
+  verifyEmail(@Body() body: TokenDto) {
+    return this.account.verifyEmail(body.token);
+  }
+
+  @Post('password/forgot')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('forgot', 5, 3600)
+  @HttpCode(200)
+  forgotPassword(@Body() body: ForgotPasswordDto) {
+    return this.account.forgotPassword(body.email);
+  }
+
+  @Post('password/reset')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('reset', 20, 3600)
+  @HttpCode(200)
+  resetPassword(@Body() body: ResetPasswordDto) {
+    return this.account.resetPassword(body.token, body.password);
+  }
+
+  @Post('google')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('google', 20, 60)
+  @HttpCode(200)
+  google(@Body() body: GoogleDto) {
+    return this.account.googleSignIn(body.credential);
   }
 
   @Get('activity')

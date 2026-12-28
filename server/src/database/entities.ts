@@ -39,6 +39,20 @@ export class User {
   @Column({ name: 'is_blocked', type: 'boolean', default: false })
   isBlocked!: boolean;
 
+  /** Stored in lower case. Only usable for reset and Google sign-in once verified. */
+  @Column({ type: 'text', nullable: true })
+  email!: string | null;
+
+  @Column({ name: 'email_verified_at', type: 'timestamptz', precision: 3, nullable: true })
+  emailVerifiedAt!: Date | null;
+
+  @Column({ name: 'google_id', type: 'text', nullable: true, unique: true })
+  googleId!: string | null;
+
+  /** False for an account made through Google that never chose a password. */
+  @Column({ name: 'has_password', type: 'boolean', default: true })
+  hasPassword!: boolean;
+
   @createdAt()
   createdAt!: Date;
 

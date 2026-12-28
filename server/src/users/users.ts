@@ -84,6 +84,14 @@ export class PageDto {
   offset = 0;
 }
 
+export class AnalyticsDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([7, 30, 90])
+  @ApiPropertyOptional()
+  days = 30;
+}
+
 export class FeedbackPageDto extends PageDto {
   @IsOptional()
   @IsIn(['up', 'down'])
@@ -297,6 +305,44 @@ export class UsersService {
     };
   }
 
+  /** Counts only: nothing here says what any one person asked or uploaded. */
+  async analytics(days: number) {
+    const manager = this.users.manager;
+    const daily = await manager.query<
+      { date: string; active: number; questions: number; uploads: number; signups: number }[]
+    >(
+      `WITH days AS (
+         SELECT generate_series((now() AT TIME ZONE 'UTC')::date - ($1::int - 1), (now() AT TIME ZONE 'UTC')::date, '1 day')::date AS day
+       ), events AS (
+         SELECT c.user_id, m.created_at AS at, 'question' AS kind
+           FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.role = 'user'
+         UNION ALL SELECT user_id, created_at, 'upload' FROM documents
+         UNION ALL SELECT id, created_at, 'signup' FROM users
+         UNION ALL SELECT user_id, completed_at, 'quiz' FROM quizzes WHERE completed_at IS NOT NULL
+         UNION ALL SELECT user_id, reviewed_at, 'review' FROM flashcard_reviews
+       )
+       SELECT to_char(d.day, 'YYYY-MM-DD') AS date,
+         COUNT(DISTINCT e.user_id) FILTER (WHERE e.kind <> 'signup')::int AS active,
+         COUNT(*) FILTER (WHERE e.kind = 'question')::int AS questions,
+         COUNT(*) FILTER (WHERE e.kind = 'upload')::int AS uploads,
+         COUNT(*) FILTER (WHERE e.kind = 'signup')::int AS signups
+       FROM days d LEFT JOIN events e ON (e.at AT TIME ZONE 'UTC')::date = d.day
+       GROUP BY d.day ORDER BY d.day`,
+      [days],
+    );
+    const [features] = await manager.query<Record<string, number>[]>(
+      `SELECT
+         (SELECT COUNT(*) FROM quizzes)::int AS quizzes,
+         (SELECT COUNT(*) FROM flashcards)::int AS flashcards,
+         (SELECT COUNT(*) FROM flashcard_reviews)::int AS flashcard_reviews,
+         (SELECT COUNT(*) FROM courses)::int AS courses,
+         (SELECT COUNT(*) FROM exams)::int AS exams,
+         (SELECT COUNT(*) FROM classrooms)::int AS classrooms,
+         (SELECT COUNT(*) FROM bookmarks)::int AS bookmarks`,
+    );
+    return { days, daily, features };
+  }
+
   async feedbackList(limit: number, offset: number, feedback?: 'up' | 'down') {
     const manager = this.users.manager;
     const whereClause = feedback
@@ -372,6 +418,11 @@ export class AdminController {
   @Get('stats')
   stats() {
     return this.users.stats();
+  }
+
+  @Get('analytics')
+  analytics(@Query() query: AnalyticsDto) {
+    return this.users.analytics(query.days);
   }
 
   @Get('feedback')

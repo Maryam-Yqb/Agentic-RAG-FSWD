@@ -14,6 +14,7 @@ import {
   TrashIcon,
   UserIcon,
 } from "../components/Icons.jsx";
+import EmailSetting from "../components/EmailSetting.jsx";
 import { Badge, button, card, field, Page, secondaryButton } from "../components/ui.jsx";
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,32}$/;
@@ -125,6 +126,7 @@ export default function Settings() {
 
   const displayName = profile?.username || username || "User";
   const isAdmin = profile?.role === "admin";
+  const hasPassword = profile?.has_password !== false;
   const initials = displayName.slice(0, 2).toUpperCase();
   const memberSince = profile?.created_at ? new Date(profile.created_at).toLocaleDateString() : "—";
 
@@ -173,7 +175,7 @@ export default function Settings() {
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     setModalError("");
-    if (!currentPassword) {
+    if (hasPassword && !currentPassword) {
       setModalError("Enter your current password.");
       return;
     }
@@ -236,7 +238,7 @@ export default function Settings() {
   const handleDeleteAccount = async (e) => {
     e.preventDefault();
     setModalError("");
-    if (!deletePassword) {
+    if (hasPassword && !deletePassword) {
       setModalError("Enter your password.");
       return;
     }
@@ -304,6 +306,8 @@ export default function Settings() {
             }
           />
         </SettingGroup>
+
+        <EmailSetting />
 
         {/* Appearance */}
         <SettingGroup title="Appearance">

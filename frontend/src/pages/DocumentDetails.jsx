@@ -16,6 +16,7 @@ import {
 import { SparklesIcon } from "../components/Icons.jsx";
 import * as api from "../api/client.js";
 import Notes from "../components/Notes.jsx";
+import StudyMedia from "../components/StudyMedia.jsx";
 import OriginalFile from "../components/OriginalFile.jsx";
 
 function docTypeLabel(mimeType) {
@@ -174,6 +175,8 @@ export default function DocumentDetails() {
         </p>
       )}
       {data.has_file && <OriginalFile document={data} page={targetUnit} />}
+
+      <StudyMedia key={data.id} documentId={data.id} />
 
       <Notes
         notes={notes.data || []}

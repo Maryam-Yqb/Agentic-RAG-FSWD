@@ -51,6 +51,28 @@ export async function login(username, password) {
   return r.json();
 }
 
+/** For the sign-in screens, where a 401 must not redirect. */
+async function publicPost(path, body, fallback) {
+  const r = await fetch(`${BASE}${path}`, json("POST", body));
+  if (!r.ok) await parseErrorOrThrow(r, fallback);
+  return r.json();
+}
+export const getAuthOptions = async () => {
+  const r = await fetch(`${BASE}/auth/options`);
+  return r.ok ? r.json() : { email: false, google_client_id: null };
+};
+export const googleLogin = (credential) => publicPost("/auth/google", { credential }, "Google sign-in failed");
+export const forgotPassword = (email) => publicPost("/auth/password/forgot", { email }, "Could not send the link");
+export const resetPassword = (token, password) =>
+  publicPost("/auth/password/reset", { token, password }, "Could not reset the password");
+export const verifyEmail = (token) => publicPost("/auth/email/verify", { token }, "Could not confirm the email");
+export const setEmail = (email, password) => read("/auth/email", json("PUT", { email, password }), "Failed to save the email");
+
+export const getMindMap = (id) => read(`/study/documents/${id}/mindmap`, { method: "POST" }, "Failed to create the mind map");
+export const getAudioOverview = (id) =>
+  read(`/study/documents/${id}/audio`, { method: "POST" }, "Failed to create the overview");
+export const getAnalytics = (days) => read(`/admin/analytics?days=${days}`, {}, "Failed to load analytics");
+
 export async function listConversations() {
   const r = await authFetch(`/conversations/`);
   if (!r.ok) throw new Error("Failed to load conversations");

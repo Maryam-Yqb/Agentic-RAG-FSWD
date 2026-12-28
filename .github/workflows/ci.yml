@@ -63,3 +63,42 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  browser:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: rag
+          POSTGRES_PASSWORD: rag
+          POSTGRES_DB: rag
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U rag" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://rag:rag@localhost:5433/rag
+      # throwaway value used only inside this job
+      JWT_SECRET: change_this_to_a_random_secret
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            frontend/package-lock.json
+      - name: Build the app and prepare the database
+        run: |
+          (cd frontend && npm ci && npm run build)
+          cp -r frontend/dist server/public
+          (cd server && npm ci && npm run db:migrate && npm run seed)
+      - name: Browser tests
+        run: |
+          (cd server && node dist/main.js) &
+          timeout 60 sh -c 'until curl -sf localhost:8000/api/health; do sleep 1; done'
+          cd frontend && npx playwright install --with-deps chromium && npm run e2e

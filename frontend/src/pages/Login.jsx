@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import * as api from "../api/client.js";
+import GoogleButton from "../components/GoogleButton.jsx";
 import { Link, useNavigate } from "react-router-dom";
 import AuthShell from "../components/AuthShell.jsx";
 import { EyeIcon, EyeOffIcon, LockIcon, UserIcon } from "../components/Icons.jsx";
@@ -15,7 +17,11 @@ export default function Login() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const { doLogin } = useAuth();
+  const { doLogin, doGoogle } = useAuth();
+  const [options, setOptions] = useState({});
+  useEffect(() => {
+    api.getAuthOptions().then(setOptions, () => {});
+  }, []);
   const navigate = useNavigate();
 
   const loginWith = async (u, p) => {
@@ -38,6 +44,16 @@ export default function Login() {
     setFieldErrors(found);
     if (Object.keys(found).length) return;
     await loginWith(username, password);
+  };
+
+  const google = async (credential) => {
+    setError("");
+    try {
+      await doGoogle(credential);
+      navigate("/dashboard");
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const demoLogin = (u, p) => {
@@ -131,6 +147,19 @@ export default function Login() {
           {loading ? "Signing in..." : "Sign In"}
         </button>
       </form>
+
+      {options.email && (
+        <p className="mt-3 text-center text-sm">
+          <Link to="/forgot-password" className="text-indigo-400 hover:text-indigo-300 hover:underline">
+            Forgot your password?
+          </Link>
+        </p>
+      )}
+      {options.google_client_id && (
+        <div className="mt-4">
+          <GoogleButton clientId={options.google_client_id} onCredential={google} />
+        </div>
+      )}
 
       {IS_DEV && (
         <div className="mt-5 border-t border-neutral-800 pt-4">

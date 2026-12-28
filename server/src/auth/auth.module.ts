@@ -5,6 +5,9 @@ import { AuditModule } from '../audit/audit.module';
 import { User } from '../database/entities';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { AccountService } from './account.service';
+import { GoogleService } from './google.service';
+import { MailService } from './mail.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 @Global()
@@ -26,7 +29,7 @@ import { JwtAuthGuard } from './jwt-auth.guard';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard],
+  providers: [AuthService, AccountService, MailService, GoogleService, JwtAuthGuard],
   // the guard is used by other modules, which need the User repository with it
   exports: [JwtModule, JwtAuthGuard, TypeOrmModule],
 })

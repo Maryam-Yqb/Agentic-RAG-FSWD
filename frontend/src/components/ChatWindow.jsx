@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import MessageBubble from "./MessageBubble.jsx";
+import MicButton from "./MicButton.jsx";
 import {
   ChatIcon,
   DownloadIcon,
@@ -599,6 +600,7 @@ export default function ChatWindow({
             onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage(input)}
             disabled={streaming}
           />
+          <MicButton disabled={streaming} onText={(text) => setInput((prev) => (prev ? `${prev} ${text}` : text))} />
           {streaming ? (
             <button
               type="button"

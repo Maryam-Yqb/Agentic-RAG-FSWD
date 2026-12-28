@@ -97,12 +97,13 @@ export class AuthService {
       .getOne();
     if (!user) throw new UnauthorizedException('Could not validate credentials');
 
-    if (!(await bcrypt.compare(dto.current_password, user.hashedPassword))) {
+    if (user.hasPassword && !(await bcrypt.compare(dto.current_password ?? '', user.hashedPassword))) {
       throw new BadRequestException('Current password is incorrect');
     }
 
     user.hashedPassword = await bcrypt.hash(dto.new_password, 12);
     user.tokenVersion += 1;
+    user.hasPassword = true;
 
     await this.users.manager.transaction(async (manager) => {
       await manager.save(user);
@@ -129,7 +130,7 @@ export class AuthService {
       .getOne();
     if (!user) throw new UnauthorizedException('Could not validate credentials');
 
-    if (!(await bcrypt.compare(dto.password, user.hashedPassword))) {
+    if (user.hasPassword && !(await bcrypt.compare(dto.password ?? '', user.hashedPassword))) {
       throw new BadRequestException('Password is incorrect');
     }
 
@@ -269,7 +270,7 @@ export class AuthService {
     };
   }
 
-  private async token(user: Pick<User, 'id' | 'username' | 'role' | 'tokenVersion'>) {
+  async token(user: Pick<User, 'id' | 'username' | 'role' | 'tokenVersion'>) {
     return {
       access_token: await this.jwt.signAsync({ sub: user.id, ver: user.tokenVersion }),
       token_type: 'bearer',

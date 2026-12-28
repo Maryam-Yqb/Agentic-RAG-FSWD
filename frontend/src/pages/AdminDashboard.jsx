@@ -9,6 +9,7 @@ import {
   ThumbsUpIcon,
   UsersIcon,
 } from "../components/Icons.jsx";
+import UsageAnalytics from "../components/UsageAnalytics.jsx";
 import { card, ErrorMessage, Loading, Page, secondaryButton, StatCard } from "../components/ui.jsx";
 
 const DOC_TYPE_LABELS = [
@@ -46,6 +47,7 @@ export default function AdminDashboard() {
       {loading && !data && <Loading />}
       {error && <ErrorMessage message={error} onRetry={reload} />}
       {data && <DashboardContent stats={data} />}
+      <UsageAnalytics />
     </Page>
   );
 }

@@ -107,6 +107,16 @@ to your `JWT_SECRET`. From the command line:
 npx newman@6 run postman/StudyChat.postman_collection.json --working-dir .
 ```
 
+**Browser tests** (Playwright) run against the built app:
+
+```bash
+cd frontend && npm run build && cp -r dist ../server/public
+cd ../server && npm run build && npm start        # with the database migrated and seeded
+cd ../frontend && E2E_CHANNEL=chrome npm run e2e  # in a second terminal; uses your Chrome
+```
+
+Delete `server/public` afterwards. Without `E2E_CHANNEL`, run `npx playwright install chromium` once.
+
 ## Study features
 
 - **Flashcards**: generate them from a document or write your own. Grading a card Again, Hard, Good or Easy decides when it returns.
@@ -123,6 +133,20 @@ npx newman@6 run postman/StudyChat.postman_collection.json --working-dir .
 - **Classrooms:** a teacher creates a class and gives students its join code. Documents added to the class can be read, searched and asked about by its members, but only their owner can change them.
 - **Assignments:** a teacher sets one of their quizzes for the class. Answers stay hidden until a student submits, each student submits once, and the teacher sees the scores.
 - **Shared chats:** a chat's owner can create a read-only link and switch it off later. The reader must be signed in, and sees the messages with file names and page numbers, not the source passages.
+
+## Listening, mind maps and installing
+
+- **Audio overview and mind map:** on a document's page. Both are made once per document and saved.
+- **Voice:** "Speak" dictates a question and "Read aloud" reads an answer, using the browser's own speech features (nothing extra to pay for). Where a browser has no speech recognition the button is hidden. Chrome sends dictated audio to Google to transcribe it.
+- **Install:** the built app can be installed from the browser's address bar. Only the app itself is cached offline, never your data.
+- **Usage analytics:** the admin dashboard shows daily active users, questions, uploads and sign-ups.
+
+## Email and Google sign-in (optional)
+
+Both are hidden until configured in `server/.env` (see `server/.env.example`).
+
+- **Email verification and password reset** need `SMTP_URL`, `MAIL_FROM` and `APP_URL` (the address people use to open the app). Add an email in Settings, confirm it, then "Forgot your password?" appears on the sign-in page. Only a confirmed address can receive a reset link.
+- **Google sign-in** needs `GOOGLE_CLIENT_ID`: in Google Cloud Console create an OAuth client of type *Web application* and list the app's address under *Authorised JavaScript origins*. No client secret is used.
 
 ## How a question is answered
 
@@ -157,6 +181,10 @@ All routes are under `/api`. Everything except signup, login and health needs
 | `POST /documents/import/url`, `POST /documents/import/text` | Import a web page or pasted text |
 | `GET, POST /notes`, `PATCH, DELETE /notes/:id` | Highlights and notes |
 | `POST /study/documents/:id/guide` | Study guide |
+| `POST /study/documents/:id/mindmap`, `POST /study/documents/:id/audio` | Mind map, audio overview script |
+| `GET /auth/options`, `PUT /auth/email`, `POST /auth/email/verify` | Email address |
+| `POST /auth/password/forgot`, `POST /auth/password/reset`, `POST /auth/google` | Password reset, Google sign-in |
+| `GET /admin/analytics` | Usage over 7, 30 or 90 days (admin) |
 | `GET/POST /classrooms`, `GET/DELETE /classrooms/:id` | Classrooms (create and delete: Teacher or Admin) |
 | `POST /classrooms/join`, `DELETE /classrooms/:id/members/:userId` | Join with a code, leave or remove a member |
 | `PUT /classrooms/:id/documents` | Set the class material |
@@ -176,6 +204,8 @@ Held in memory per server. Set the variable to change a limit, or to `0` to swit
 | Sign in (per address and username) | 10 a minute | `RATE_LIMIT_LOGIN` |
 | Sign up (per address) | 60 an hour | `RATE_LIMIT_SIGNUP` |
 | Join a classroom (per user) | 10 a minute | `RATE_LIMIT_JOIN` |
+| Mind map, audio overview (per user) | 10 a minute each | `RATE_LIMIT_MINDMAP`, `RATE_LIMIT_AUDIO` |
+| Change email; ask for a reset link | 5 an hour each | `RATE_LIMIT_EMAIL`, `RATE_LIMIT_FORGOT` |
 | Chat questions (per user) | 30 a minute | `RATE_LIMIT_CHAT` |
 | Quizzes, summaries, study guides, flashcard generation (per user) | 10 a minute each | `RATE_LIMIT_QUIZ`, `RATE_LIMIT_SUMMARY`, `RATE_LIMIT_GUIDE`, `RATE_LIMIT_FLASHCARDS` |
 

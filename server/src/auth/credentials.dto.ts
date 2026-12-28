@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { Equals, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Equals, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_.-]{3,32}$/;
 const USERNAME_MSG = 'Username must be 3-32 letters, numbers, dots, dashes or underscores';
@@ -43,11 +43,12 @@ export class ChangeUsernameDto {
 }
 
 export class ChangePasswordDto {
+  // not needed by an account made through Google that has no password yet
+  @IsOptional()
   @IsString()
-  @MinLength(1, { message: 'Current password is required' })
   @MaxLength(72)
-  @ApiProperty()
-  current_password!: string;
+  @ApiPropertyOptional()
+  current_password?: string;
 
   @IsString()
   @MinLength(8, { message: 'Password must be at least 8 characters' })
@@ -62,11 +63,11 @@ export class ChangePasswordDto {
 }
 
 export class DeleteAccountDto {
+  @IsOptional()
   @IsString()
-  @MinLength(1, { message: 'Password is required' })
   @MaxLength(72)
-  @ApiProperty()
-  password!: string;
+  @ApiPropertyOptional()
+  password?: string;
 
   @IsString()
   @Equals('DELETE', { message: "Confirmation must equal 'DELETE'" })

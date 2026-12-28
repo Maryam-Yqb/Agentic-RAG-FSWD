@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import Citations from "./Citations.jsx";
+import useSpeech, { canSpeak } from "../hooks/useSpeech.js";
 import {
   BookmarkIcon,
   CheckIcon,
@@ -119,6 +120,7 @@ export default function MessageBubble({
   const [draft, setDraft] = useState(content);
   const [selectedCitation, setSelectedCitation] = useState(null);
   const isUser = role === "user";
+  const { speaking, speak, stop } = useSpeech();
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(content);
@@ -293,6 +295,17 @@ export default function MessageBubble({
               >
                 <RefreshIcon size={13} />
                 <span>Regenerate</span>
+              </button>
+            )}
+
+            {canSpeak && (
+              <button
+                type="button"
+                onClick={() => (speaking ? stop() : speak(content))}
+                aria-pressed={speaking}
+                className="rounded-md px-2 py-1 text-xs text-neutral-400 transition-colors hover:bg-neutral-800/70 hover:text-indigo-300"
+              >
+                {speaking ? "Stop reading" : "Read aloud"}
               </button>
             )}
 

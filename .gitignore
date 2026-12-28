@@ -14,3 +14,7 @@ dist/
 # shared knowledge base contents (ignored by default)
 server/knowledge-base/*
 !server/knowledge-base/.gitkeep
+
+# browser test output
+test-results/
+playwright-report/

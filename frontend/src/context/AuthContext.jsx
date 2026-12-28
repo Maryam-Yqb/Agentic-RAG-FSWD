@@ -29,6 +29,16 @@ export function AuthProvider({ children }) {
     setUsername(res.username);
   };
 
+  const doGoogle = async (credential) => {
+    const res = await api.googleLogin(credential);
+    localStorage.setItem("token", res.access_token);
+    localStorage.setItem("username", res.username);
+    setToken(res.access_token);
+    setUsername(res.username);
+  };
+
+  const refreshProfile = async () => setProfile(await api.getProfile());
+
   const doSignup = async (u, p) => {
     const res = await api.signup(u, p);
     localStorage.setItem("token", res.access_token);
@@ -55,7 +65,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ username, token, profile, doLogin, doSignup, logout, updateUsername, updateToken }}>
+    <AuthContext.Provider value={{ username, token, profile, doLogin, doSignup, doGoogle, refreshProfile, logout, updateUsername, updateToken }}>
       {children}
     </AuthContext.Provider>
   );
