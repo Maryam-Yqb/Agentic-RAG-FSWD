@@ -42,7 +42,7 @@ export class CoursesService {
     const documents = await this.db.query(
       `SELECT d.id, d.filename, d.mime_type, d.page_count, d.is_shared, d.unit_label, d.created_at
        FROM course_documents cd JOIN documents d ON d.id = cd.document_id
-       WHERE cd.course_id = $1 AND (d.user_id = $2 OR d.is_shared)
+       WHERE cd.course_id = $1 AND (d.user_id = $2 OR d.is_shared OR d.id IN (SELECT class_document_ids($2)))
        ORDER BY lower(d.filename)`,
       [id, userId],
     );
@@ -104,7 +104,7 @@ export class CoursesService {
     await this.db.transaction(async (manager) => {
       await this.getOwned(userId, id, manager);
       const [{ count }] = await manager.query<{ count: number }[]>(
-        `SELECT count(*)::int AS count FROM documents WHERE id = ANY($1) AND (user_id = $2 OR is_shared)`,
+        `SELECT count(*)::int AS count FROM documents WHERE id = ANY($1) AND (user_id = $2 OR is_shared OR id IN (SELECT class_document_ids($2)))`,
         [ids, userId],
       );
       if (count !== ids.length) throw new BadRequestException('One or more documents are not available to you');

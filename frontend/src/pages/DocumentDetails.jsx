@@ -136,7 +136,7 @@ export default function DocumentDetails() {
   };
 
   const unit = data.unit_label || "page";
-  const canEdit = !data.is_shared || isAdmin;
+  const canEdit = data.is_shared ? isAdmin : data.is_mine;
   let assignedRef = false;
 
   return (

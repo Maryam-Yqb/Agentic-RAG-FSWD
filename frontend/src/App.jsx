@@ -11,6 +11,10 @@ import Flashcards from "./pages/Flashcards.jsx";
 import Progress from "./pages/Progress.jsx";
 import Planner from "./pages/Planner.jsx";
 import Notifications from "./pages/Notifications.jsx";
+import Classrooms from "./pages/Classrooms.jsx";
+import ClassroomDetails from "./pages/ClassroomDetails.jsx";
+import Assignment from "./pages/Assignment.jsx";
+import SharedChat from "./pages/SharedChat.jsx";
 import Courses from "./pages/Courses.jsx";
 import CourseDetails from "./pages/CourseDetails.jsx";
 import Profile from "./pages/Profile.jsx";
@@ -57,6 +61,10 @@ export default function App() {
           <Route path="/planner" element={<Planner />} />
           <Route path="/progress" element={<Progress />} />
           <Route path="/notifications" element={<Notifications />} />
+          <Route path="/classrooms" element={<Classrooms />} />
+          <Route path="/classrooms/:id" element={<ClassroomDetails />} />
+          <Route path="/assignments/:id" element={<Assignment />} />
+          <Route path="/shared/:token" element={<SharedChat />} />
           <Route path="/study" element={<StudyTools />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={<Settings />} />

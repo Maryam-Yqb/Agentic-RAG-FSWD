@@ -1,6 +1,8 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { randomBytes } from 'node:crypto';
+import type { Citation } from '../chat/citations';
 import { Conversation, Message } from '../database/entities';
 
 const toConversation = (c: Conversation) => ({
@@ -8,6 +10,7 @@ const toConversation = (c: Conversation) => ({
   title: c.title,
   pinned: c.pinned,
   course_id: c.courseId,
+  share_token: c.shareToken,
   created_at: c.createdAt,
 });
 
@@ -115,6 +118,40 @@ export class ConversationsService {
       conversations: convs.map((c) => ({
         ...toConversation(c),
         messages: byConversation.get(c.id) ?? [],
+      })),
+    };
+  }
+
+  /** Gives the chat a link that any signed-in user can read. Sharing again keeps the same link. */
+  async share(userId: number, id: number) {
+    const conversation = await this.getOwned(userId, id);
+    conversation.shareToken ??= randomBytes(18).toString('base64url');
+    await this.conversations.save(conversation);
+    return { share_token: conversation.shareToken };
+  }
+
+  async unshare(userId: number, id: number) {
+    await this.getOwned(userId, id);
+    await this.conversations.update({ id }, { shareToken: null });
+    return { ok: true };
+  }
+
+  async shared(token: string) {
+    const conversation = await this.conversations.findOneBy({ shareToken: token });
+    if (!conversation) throw new NotFoundException('This link is not shared any more');
+    const rows = await this.messageRows.find({ where: { conversationId: conversation.id }, order: { id: 'ASC' } });
+    return {
+      title: conversation.title,
+      // file and page only: the quoted passages may come from private documents
+      messages: rows.map((m) => ({
+        role: m.role,
+        content: m.content,
+        sources: ((parseCitations(m.citations) as Citation[] | null) ?? []).map(({ index, source, page, unit }) => ({
+          index,
+          source,
+          page,
+          unit,
+        })),
       })),
     };
   }

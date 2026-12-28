@@ -1,3 +1,4 @@
+import { roleName } from "../roles.js";
 import React from "react";
 import { Link } from "react-router-dom";
 import * as api from "../api/client.js";
@@ -115,7 +116,7 @@ function ProfileContent({ profile, activity }) {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-xl font-semibold text-neutral-100">{profile.username}</h2>
-              <Badge tone={isAdmin ? "indigo" : "neutral"}>{isAdmin ? "Admin" : "User"}</Badge>
+              <Badge tone={isAdmin ? "indigo" : "neutral"}>{roleName(profile.role)}</Badge>
             </div>
             <p className="mt-1 text-xs text-neutral-400">
               Member since {new Date(profile.created_at).toLocaleDateString()}

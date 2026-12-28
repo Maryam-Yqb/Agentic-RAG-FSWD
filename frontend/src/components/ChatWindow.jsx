@@ -55,6 +55,7 @@ export default function ChatWindow({
   initialDocId = null,
   courseId = null,
   onCourseChange,
+  isShared = false,
   onInitialQuestionConsumed,
   onConversationCreated,
 }) {
@@ -65,6 +66,8 @@ export default function ChatWindow({
   const [suggestions, setSuggestions] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [courses, setCourses] = useState([]);
+  const [shared, setShared] = useState(isShared);
+  useEffect(() => setShared(isShared), [isShared, conversationId]);
   const [tutor, setTutor] = useState(() => localStorage.getItem("tutorMode") === "on");
 
   const toggleTutor = () => {
@@ -93,6 +96,32 @@ export default function ChatWindow({
   useEffect(() => {
     api.listCourses().then(setCourses).catch(() => setCourses([]));
   }, []);
+
+  const share = async () => {
+    try {
+      const { share_token } = await api.shareChat(conversationId);
+      const link = `${window.location.origin}/shared/${share_token}`;
+      try {
+        await navigator.clipboard.writeText(link);
+        toast("Link copied. Anyone signed in can read this chat.");
+      } catch {
+        window.prompt("Copy this link", link);
+      }
+      setShared(true);
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  };
+
+  const stopSharing = async () => {
+    try {
+      await api.unshareChat(conversationId);
+      setShared(false);
+      toast("The link no longer works");
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  };
 
   const changeCourse = async (value) => {
     try {
@@ -441,6 +470,19 @@ export default function ChatWindow({
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
+        )}
+
+        {conversationId && messages.length > 0 && (
+          <span className="inline-flex gap-1.5">
+            <button type="button" onClick={share} className="rounded-lg border border-neutral-800 bg-neutral-900 px-2.5 py-1 text-xs font-medium text-neutral-300 hover:border-indigo-500/50 hover:text-white">
+              {shared ? "Copy link" : "Share"}
+            </button>
+            {shared && (
+              <button type="button" onClick={stopSharing} className="rounded-lg border border-neutral-800 bg-neutral-900 px-2.5 py-1 text-xs font-medium text-neutral-300 hover:border-red-500/50 hover:text-white">
+                Stop sharing
+              </button>
+            )}
+          </span>
         )}
 
         {messages.length > 0 && (

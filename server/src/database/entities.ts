@@ -14,6 +14,7 @@ import {
 export enum Role {
   Admin = 'admin',
   User = 'user',
+  Teacher = 'teacher',
 }
 
 const createdAt = () => CreateDateColumn({ name: 'created_at', type: 'timestamptz', precision: 3 });
@@ -129,6 +130,9 @@ export class Conversation {
   @Column({ type: 'boolean', default: false })
   pinned!: boolean;
 
+  @Column({ name: 'share_token', type: 'text', nullable: true, unique: true })
+  shareToken!: string | null;
+
   @Column({ name: 'course_id', type: 'int', nullable: true })
   courseId!: number | null;
 
@@ -193,7 +197,7 @@ export class AuditLog {
   action!: AuditAction;
 
   @Column({ name: 'entity_type', type: 'text' })
-  entityType!: 'document' | 'user' | 'course';
+  entityType!: 'document' | 'user' | 'course' | 'classroom';
 
   @Column({ name: 'entity_id' })
   entityId!: number;

@@ -76,7 +76,7 @@ export class ProgressService {
          FROM quizzes q CROSS JOIN LATERAL jsonb_array_elements_text(q.document_ids) ids
          WHERE q.user_id = $1 AND q.completed_at IS NOT NULL
        ) x JOIN documents d ON d.id = x.document_id
-       WHERE d.user_id = $1 OR d.is_shared
+       WHERE d.user_id = $1 OR d.is_shared OR d.id IN (SELECT class_document_ids($1))
        GROUP BY d.id HAVING sum(x.correct) * 100.0 / sum(x.total) < $2
        ORDER BY percent, d.id LIMIT 5`,
       [userId, WEAK_BELOW],
@@ -122,6 +122,23 @@ export class ProgressService {
       const when = away === 0 ? 'today' : away === 1 ? 'tomorrow' : `in ${away} days`;
       items.push({ id: `exam-${exam.id}`, title: `${exam.title} is ${when}`, detail: exam.exam_date, link: '/planner' });
       tasks.sort((a, b) => a.day.localeCompare(b.day));
+    }
+    const assignments: { id: number; title: string; name: string; due_date: string | null }[] = await this.db.query(
+      `SELECT a.id, a.title, c.name, a.due_date::text AS due_date
+       FROM assignments a JOIN classrooms c ON c.id = a.classroom_id
+       JOIN classroom_members m ON m.classroom_id = c.id AND m.user_id = $1
+       WHERE (a.due_date IS NULL OR a.due_date >= $2)
+         AND NOT EXISTS (SELECT 1 FROM assignment_submissions s WHERE s.assignment_id = a.id AND s.user_id = $1)
+       ORDER BY a.due_date NULLS LAST, a.id`,
+      [userId, today],
+    );
+    for (const a of assignments) {
+      items.push({
+        id: `assignment-${a.id}`,
+        title: `Assignment: ${a.title}`,
+        detail: a.due_date ? `${a.name}, due ${a.due_date}` : a.name,
+        link: `/assignments/${a.id}`,
+      });
     }
     const perExam = new Map<number, { title: string; today: number; overdue: number }>();
     for (const t of tasks) {

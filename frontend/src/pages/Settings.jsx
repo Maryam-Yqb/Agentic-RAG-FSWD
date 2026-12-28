@@ -1,3 +1,4 @@
+import { roleName } from "../roles.js";
 import React, { useEffect, useState } from "react";
 import * as api from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -270,7 +271,7 @@ export default function Settings() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-lg font-semibold text-neutral-100">{displayName}</h2>
-              <Badge tone={isAdmin ? "indigo" : "neutral"}>{isAdmin ? "Admin" : "User"}</Badge>
+              <Badge tone={isAdmin ? "indigo" : "neutral"}>{roleName(profile?.role)}</Badge>
             </div>
             <p className="mt-0.5 text-xs text-neutral-400">Member since {memberSince}</p>
           </div>

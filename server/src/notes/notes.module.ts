@@ -72,7 +72,7 @@ class NotesService {
   async create(userId: number, note: CreateNoteDto) {
     if (!note.quote && !note.body) throw new BadRequestException('Write a note or highlight some text');
     if (note.document_id) {
-      const rows = await this.db.query('SELECT 1 FROM documents WHERE id = $1 AND (user_id = $2 OR is_shared)', [
+      const rows = await this.db.query('SELECT 1 FROM documents WHERE id = $1 AND (user_id = $2 OR is_shared OR id IN (SELECT class_document_ids($2)))', [
         note.document_id,
         userId,
       ]);

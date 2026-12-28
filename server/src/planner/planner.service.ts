@@ -90,7 +90,7 @@ export class PlannerService {
     const documents = courseId
       ? await manager.query<{ id: number; filename: string }[]>(
           `SELECT d.id, d.filename FROM course_documents cd JOIN documents d ON d.id = cd.document_id
-           WHERE cd.course_id = $1 AND (d.user_id = $2 OR d.is_shared)
+           WHERE cd.course_id = $1 AND (d.user_id = $2 OR d.is_shared OR d.id IN (SELECT class_document_ids($2)))
              AND NOT EXISTS (SELECT 1 FROM study_tasks t WHERE t.exam_id = $3 AND t.document_id = d.id)
            ORDER BY d.id`,
           [courseId, userId, examId],

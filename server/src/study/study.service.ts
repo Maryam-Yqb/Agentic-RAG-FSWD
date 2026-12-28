@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { randomInt } from 'node:crypto';
 import { LlmService } from '../chat/llm.service';
 import { CreateBookmarkDto } from './study.dto';
 
@@ -61,6 +62,16 @@ export function parseJson(raw: string): Record<string, unknown> {
   }
 }
 
+/** Models tend to list the right answer first, so the order is shuffled before it is stored. */
+export function shuffleOptions(q: StoredQuizQuestion): StoredQuizQuestion {
+  const order = q.options.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return { ...q, options: order.map((i) => q.options[i]), correct_index: order.indexOf(q.correct_index) };
+}
+
 @Injectable()
 export class StudyService {
   constructor(
@@ -77,8 +88,10 @@ export class StudyService {
     if (docs.length !== uniqueIds.length) {
       throw new NotFoundException('One or more documents were not found');
     }
+    const inClass = await this.db.query<{ id: number }[]>('SELECT class_document_ids($1) AS id', [userId]);
+    const classIds = new Set(inClass.map((r) => r.id));
     for (const doc of docs) {
-      if (!doc.is_shared && doc.user_id !== userId) {
+      if (!doc.is_shared && doc.user_id !== userId && !classIds.has(doc.id)) {
         throw new ForbiddenException('You do not have access to one or more selected documents');
       }
     }
@@ -135,7 +148,8 @@ ${context}`;
         options: (q.options as unknown[]).map((o) => String(o).trim()),
         correct_index: Number(q.correct_index),
         explanation: String(q.explanation ?? '').trim(),
-      }));
+      }))
+      .map(shuffleOptions);
 
     if (!questions.length) {
       throw new BadRequestException('Could not generate a quiz from these documents');

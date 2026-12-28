@@ -12,6 +12,7 @@ import { Courses1700000000008 } from './migrations/1700000000008-courses';
 import { Flashcards1700000000009 } from './migrations/1700000000009-flashcards';
 import { Planner1700000000010 } from './migrations/1700000000010-planner';
 import { FilesImportsNotes1700000000011 } from './migrations/1700000000011-files-imports-notes';
+import { ClassroomsSharing1700000000012 } from './migrations/1700000000012-classrooms-sharing';
 
 export const databaseOptions = (): DataSourceOptions => ({
   type: 'postgres',
@@ -30,6 +31,7 @@ export const databaseOptions = (): DataSourceOptions => ({
     Flashcards1700000000009,
     Planner1700000000010,
     FilesImportsNotes1700000000011,
+    ClassroomsSharing1700000000012,
   ],
   // the schema only changes through migrations
   synchronize: false,

@@ -153,6 +153,25 @@ export const deleteExam = (id) => read(`/planner/exams/${id}`, { method: "DELETE
 export const setTaskDone = (id, done) =>
   read(`/planner/tasks/${id}`, json("PATCH", { done }), "Failed to save the task");
 
+export const listClassrooms = () => read("/classrooms", {}, "Failed to load classrooms");
+export const getClassroom = (id) => read(`/classrooms/${id}`, {}, "Failed to load the classroom");
+export const createClassroom = (name) => read("/classrooms", json("POST", { name }), "Failed to create the classroom");
+export const joinClassroom = (code) => read("/classrooms/join", json("POST", { code }), "Failed to join");
+export const deleteClassroom = (id) => read(`/classrooms/${id}`, { method: "DELETE" }, "Failed to delete the classroom");
+export const removeMember = (id, userId) =>
+  read(`/classrooms/${id}/members/${userId}`, { method: "DELETE" }, "Failed to remove");
+export const setClassroomDocuments = (id, document_ids) =>
+  read(`/classrooms/${id}/documents`, json("PUT", { document_ids }), "Failed to save the material");
+export const createAssignment = (id, assignment) =>
+  read(`/classrooms/${id}/assignments`, json("POST", assignment), "Failed to set the assignment");
+export const getAssignment = (id) => read(`/assignments/${id}`, {}, "Failed to load the assignment");
+export const submitAssignment = (id, answers) =>
+  read(`/assignments/${id}/submit`, json("POST", { answers }), "Failed to submit");
+export const shareChat = (id) => read(`/conversations/${id}/share`, { method: "POST" }, "Failed to share the chat");
+export const unshareChat = (id) => read(`/conversations/${id}/share`, { method: "DELETE" }, "Failed to stop sharing");
+export const getSharedChat = (token) =>
+  read(`/conversations/shared/${encodeURIComponent(token)}`, {}, "Failed to load the chat");
+
 export const listFlashcards = (courseId) =>
   read(`/study/flashcards${courseId ? `?course_id=${courseId}` : ""}`, {}, "Failed to load flashcards");
 export const generateFlashcards = (document_id, count) =>

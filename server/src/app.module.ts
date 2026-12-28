@@ -5,6 +5,7 @@ import { ConversationsModule } from './conversations/conversations.module';
 import { DocumentsModule } from './documents/documents.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditModule } from './audit/audit.module';
+import { ClassroomsModule } from './classrooms/classrooms.module';
 import { CoursesModule } from './courses/courses.module';
 import { databaseOptions } from './database/options';
 import { NotesModule } from './notes/notes.module';
@@ -21,7 +22,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forRootAsync({ useFactory: databaseOptions }), AuditModule, AuthModule, UsersModule, ConversationsModule, DocumentsModule, ChatModule, StudyModule, CoursesModule, PlannerModule, NotesModule],
+  imports: [TypeOrmModule.forRootAsync({ useFactory: databaseOptions }), AuditModule, AuthModule, UsersModule, ConversationsModule, DocumentsModule, ChatModule, StudyModule, CoursesModule, PlannerModule, NotesModule, ClassroomsModule],
   controllers: [HealthController],
 })
 export class AppModule {}

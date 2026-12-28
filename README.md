@@ -117,6 +117,13 @@ npx newman@6 run postman/StudyChat.postman_collection.json --working-dir .
 - **Progress**: study streak, the last 14 days, quiz scores and documents you recall below 70%.
 - **Notifications**: due flashcards, plan tasks and exams within a week. They are in-app only.
 
+## Classrooms and sharing
+
+- **Roles:** Student, Teacher and Admin. An admin gives someone the Teacher role on the Users screen.
+- **Classrooms:** a teacher creates a class and gives students its join code. Documents added to the class can be read, searched and asked about by its members, but only their owner can change them.
+- **Assignments:** a teacher sets one of their quizzes for the class. Answers stay hidden until a student submits, each student submits once, and the teacher sees the scores.
+- **Shared chats:** a chat's owner can create a read-only link and switch it off later. The reader must be signed in, and sees the messages with file names and page numbers, not the source passages.
+
 ## How a question is answered
 
 1. **Rewrite** the message into a standalone question using the chat history.
@@ -150,6 +157,11 @@ All routes are under `/api`. Everything except signup, login and health needs
 | `POST /documents/import/url`, `POST /documents/import/text` | Import a web page or pasted text |
 | `GET, POST /notes`, `PATCH, DELETE /notes/:id` | Highlights and notes |
 | `POST /study/documents/:id/guide` | Study guide |
+| `GET/POST /classrooms`, `GET/DELETE /classrooms/:id` | Classrooms (create and delete: Teacher or Admin) |
+| `POST /classrooms/join`, `DELETE /classrooms/:id/members/:userId` | Join with a code, leave or remove a member |
+| `PUT /classrooms/:id/documents` | Set the class material |
+| `POST /classrooms/:id/assignments`, `GET /assignments/:id`, `POST /assignments/:id/submit` | Assignments |
+| `POST/DELETE /conversations/:id/share`, `GET /conversations/shared/:token` | Shared chat links |
 | `GET, POST /planner/exams`, `GET, DELETE /planner/exams/:id`, `POST /planner/exams/:id/replan`, `PATCH /planner/tasks/:id` | Exam planner |
 | `GET /progress`, `GET /notifications` (`?tz=Asia/Karachi`) | Progress dashboard and reminders |
 | `POST, GET /study/quizzes`, `POST /study/quizzes/:id/submit`, `POST /study/documents/:id/summary`, `GET, POST, DELETE /study/bookmarks` | Study tools (quizzes, summaries, bookmarks) |
@@ -163,6 +175,7 @@ Held in memory per server. Set the variable to change a limit, or to `0` to swit
 |--------|---------|----------|
 | Sign in (per address and username) | 10 a minute | `RATE_LIMIT_LOGIN` |
 | Sign up (per address) | 60 an hour | `RATE_LIMIT_SIGNUP` |
+| Join a classroom (per user) | 10 a minute | `RATE_LIMIT_JOIN` |
 | Chat questions (per user) | 30 a minute | `RATE_LIMIT_CHAT` |
 | Quizzes, summaries, study guides, flashcard generation (per user) | 10 a minute each | `RATE_LIMIT_QUIZ`, `RATE_LIMIT_SUMMARY`, `RATE_LIMIT_GUIDE`, `RATE_LIMIT_FLASHCARDS` |
 

@@ -117,7 +117,7 @@ export default function Documents() {
       <ul className="space-y-2.5">
         {data?.map((d) => {
           const unit = d.unit_label || "page";
-          const canEdit = !d.is_shared || isAdmin;
+          const canEdit = d.is_shared ? isAdmin : d.is_mine;
           return (
             <li key={d.id} className={`${card} flex flex-col gap-3 sm:flex-row sm:items-center`}>
               <div className="flex min-w-0 flex-1 items-center gap-3">

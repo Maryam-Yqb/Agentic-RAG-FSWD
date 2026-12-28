@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, ILike, Like, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, In, Like, Repository } from 'typeorm';
 import { AuditActor, AuditService } from '../audit/audit.service';
 import { AuthUser } from '../auth/auth-user';
 import { Chunk, Document, Role } from '../database/entities';
@@ -21,7 +21,8 @@ const MAX_PENDING_JOBS = 10;
 
 type UploadOptions = { isShared?: boolean; language?: OcrLanguage; sourceUrl?: string };
 
-const toDocument = (d: Document) => ({
+const toDocument = (d: Document, viewerId?: number | null) => ({
+  is_mine: viewerId != null && d.userId === viewerId,
   id: d.id,
   filename: d.filename,
   mime_type: d.mimeType,
@@ -202,7 +203,7 @@ export class DocumentsService {
       });
       return created;
     });
-    return toDocument(document);
+    return toDocument(document, options.userId);
   }
 
   async list(userId: number, { search, type }: { search?: string; type?: DocumentTypeFilter } = {}) {
@@ -215,14 +216,16 @@ export class DocumentsService {
     else if (type === 'pptx') base.mimeType = PPTX_MIME;
     else if (type === 'txt') base.mimeType = 'text/plain';
 
+    const inClass: { id: number }[] = await this.documents.query('SELECT class_document_ids($1) AS id', [userId]);
     const rows = await this.documents.find({
       where: [
         { ...base, userId, isShared: false },
         { ...base, isShared: true },
+        { ...base, id: In(inClass.map((r) => r.id)) },
       ],
       order: { isShared: 'DESC', id: 'DESC' },
     });
-    return rows.map(toDocument);
+    return rows.map((d) => toDocument(d, userId));
   }
 
   /** The document with the text that was indexed from it, in reading order. */
@@ -233,13 +236,18 @@ export class DocumentsService {
       `SELECT EXISTS (SELECT 1 FROM document_files WHERE document_id = $1) AS exists`,
       [id],
     );
-    return { ...toDocument(document), has_file: exists, passages: chunks.map((c) => ({ id: c.id, page: c.page, content: c.content })) };
+    return { ...toDocument(document, userId), has_file: exists, passages: chunks.map((c) => ({ id: c.id, page: c.page, content: c.content })) };
   }
 
   private async getReadable(userId: number, id: number) {
     const document = await this.documents.findOneBy({ id });
     if (!document) throw new NotFoundException('Document not found');
     if (!document.isShared && document.userId !== userId) {
+      const [{ allowed }] = await this.documents.query(
+        'SELECT $2::int IN (SELECT class_document_ids($1)) AS allowed',
+        [userId, id],
+      );
+      if (allowed) return document;
       throw new ForbiddenException('This document belongs to someone else');
     }
     return document;
@@ -265,7 +273,7 @@ export class DocumentsService {
     return this.documents.manager.transaction(async (manager) => {
       await manager.save(document);
       await this.audit.record(manager, user, { action: 'update', entityType: 'document', entityId: id, details });
-      return toDocument(document);
+      return toDocument(document, user.id);
     });
   }
 

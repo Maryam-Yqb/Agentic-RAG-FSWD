@@ -32,6 +32,7 @@ export default function ChatPage() {
           conversationTitle={activeConversation?.title || "Conversation"}
           initialQuestion={initialQuestion}
           initialDocId={initialDocId}
+          isShared={Boolean(activeConversation?.share_token)}
           courseId={activeId ? activeConversation?.course_id ?? null : newCourseId}
           onCourseChange={async (courseId) => {
             if (!activeId) {

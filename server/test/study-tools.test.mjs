@@ -125,21 +125,24 @@ test('quizzes never leak correct answers before submit, then grade and record hi
   // Other user cannot access or submit
   assert.equal((await call('GET', `/study/quizzes/${created.body.id}`, { token: tokenB })).status, 403);
 
-  // Submit: 2 right (1, 0), 1 wrong (0 instead of 1)
+  // Options are shuffled when a quiz is made, so answers are found by their text.
+  const pick = (texts) => fetched.body.questions.map((q, i) => q.options.indexOf(texts[i]));
+
+  // Submit: 2 right, 1 wrong
   const submitted = await call('POST', `/study/quizzes/${created.body.id}/submit`, {
     token: tokenA,
-    body: { answers: [1, 0, 0] },
+    body: { answers: pick(['Mitochondria', 'DNA', 'Osmosis']) },
   });
   assert.equal(submitted.status, 201);
   assert.equal(submitted.body.score, 2);
   assert.equal(submitted.body.total, 3);
   assert.ok(submitted.body.completed_at);
-  assert.equal(submitted.body.questions[0].correct_index, 1);
+  assert.equal(submitted.body.questions[0].correct_index, pick(['Mitochondria', 'DNA', 'Mitosis'])[0]);
   assert.ok(submitted.body.questions[0].explanation);
 
   // Cannot submit twice
   assert.equal(
-    (await call('POST', `/study/quizzes/${created.body.id}/submit`, { token: tokenA, body: { answers: [1, 0, 1] } }))
+    (await call('POST', `/study/quizzes/${created.body.id}/submit`, { token: tokenA, body: { answers: pick(['Mitochondria', 'DNA', 'Mitosis']) } }))
       .status,
     400,
   );
@@ -171,4 +174,16 @@ test('bookmarks are private to the owning user', async () => {
 
   assert.equal((await call('DELETE', `/study/bookmarks/${created.body.id}`, { token: tokenB })).status, 403);
   assert.equal((await call('DELETE', `/study/bookmarks/${created.body.id}`, { token: tokenA })).status, 200);
+});
+
+test('shuffling options keeps the right answer marked and moves it around', () => {
+  const { shuffleOptions } = require('../dist/study/study.service');
+  const question = { question: 'q', options: ['right', 'b', 'c', 'd'], correct_index: 0, explanation: 'e' };
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const shuffled = shuffleOptions(question);
+    assert.equal(shuffled.options[shuffled.correct_index], 'right');
+    seen.add(shuffled.correct_index);
+  }
+  assert.equal(seen.size, 4);
 });

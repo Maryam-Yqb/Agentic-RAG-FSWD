@@ -91,12 +91,16 @@ export class RetrievalService {
   async hasDocuments(userId: number, documentIds?: number[]) {
     if (documentIds?.length) {
       const rows = (await this.documents.query(
-        'SELECT EXISTS(SELECT 1 FROM documents WHERE (user_id = $1 OR is_shared = true) AND id = ANY($2)) AS exists',
+        'SELECT EXISTS(SELECT 1 FROM documents WHERE (user_id = $1 OR is_shared = true OR id IN (SELECT class_document_ids($1))) AND id = ANY($2)) AS exists',
         [userId, documentIds],
       )) as Array<{ exists: boolean }>;
       return Boolean(rows[0]?.exists);
     }
-    return this.documents.exists({ where: [{ userId }, { isShared: true }] });
+    const rows = (await this.documents.query(
+      'SELECT EXISTS(SELECT 1 FROM documents WHERE user_id = $1 OR is_shared = true OR id IN (SELECT class_document_ids($1))) AS exists',
+      [userId],
+    )) as Array<{ exists: boolean }>;
+    return Boolean(rows[0]?.exists);
   }
 
   async search(
@@ -117,7 +121,7 @@ export class RetrievalService {
 
     const byMeaning = this.documents.query(
       `${select}
-       WHERE (d.user_id = $1 OR d.is_shared = true)${scopeFilter}
+       WHERE (d.user_id = $1 OR d.is_shared = true OR d.id IN (SELECT class_document_ids($1)))${scopeFilter}
        ORDER BY c.embedding <=> $2::vector
        LIMIT ${CANDIDATES}`,
       semanticParams,
@@ -127,7 +131,7 @@ export class RetrievalService {
     const byKeyword = this.documents.query(
       `${select},
        LATERAL (SELECT replace(plainto_tsquery('english', $2)::text, '&', '|')::tsquery AS q) k
-       WHERE (d.user_id = $1 OR d.is_shared = true)${scopeFilter} AND c.search @@ k.q
+       WHERE (d.user_id = $1 OR d.is_shared = true OR d.id IN (SELECT class_document_ids($1)))${scopeFilter} AND c.search @@ k.q
        ORDER BY ts_rank_cd(c.search, k.q) DESC
        LIMIT ${CANDIDATES}`,
       keywordParams,

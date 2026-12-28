@@ -17,6 +17,21 @@ export class ConversationsController {
     return this.conversations.list(userId);
   }
 
+  @Get('shared/:token')
+  shared(@Param('token') token: string) {
+    return this.conversations.shared(token);
+  }
+
+  @Post(':id/share')
+  share(@UserId() userId: number, @Param('id', ParseIntPipe) id: number) {
+    return this.conversations.share(userId, id);
+  }
+
+  @Delete(':id/share')
+  unshare(@UserId() userId: number, @Param('id', ParseIntPipe) id: number) {
+    return this.conversations.unshare(userId, id);
+  }
+
   @Get('export')
   exportAll(@UserId() userId: number) {
     return this.conversations.exportAll(userId);

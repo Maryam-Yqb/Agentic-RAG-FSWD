@@ -31,6 +31,7 @@ import {
   UsersIcon,
 } from "./Icons.jsx";
 import { useNotifications } from "../hooks/useNotifications.js";
+import { roleName } from "../roles.js";
 import SearchChatsModal from "./SearchChatsModal.jsx";
 import { Badge, field } from "./ui.jsx";
 
@@ -39,6 +40,7 @@ const LINKS = [
   { to: "/chat", label: "Chat", icon: ChatIcon },
   { to: "/documents", label: "Documents", icon: DocumentIcon },
   { to: "/courses", label: "Courses", icon: LayersIcon },
+  { to: "/classrooms", label: "Classrooms", icon: UsersIcon },
   { to: "/flashcards", label: "Flashcards", icon: SparklesIcon },
   { to: "/study", label: "Study Tools", icon: BookmarkIcon },
   { to: "/planner", label: "Exam Planner", icon: CheckCircleIcon },
@@ -71,7 +73,7 @@ export default function Layout() {
   const toast = useToast();
   const isAdmin = profile?.role === "admin";
   const due = useNotifications().length;
-  const roleLabel = isAdmin ? "Admin" : "User";
+  const roleLabel = roleName(profile?.role);
 
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(getStoredSidebarWidth);

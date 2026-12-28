@@ -1,3 +1,4 @@
+import { ROLES, roleName } from "../roles.js";
 import React, { useEffect, useState } from "react";
 import * as api from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -85,7 +86,7 @@ export default function AdminUsers() {
   const changeRole = async (user, role) => {
     try {
       await api.setUserRole(user.id, role);
-      toast(`${user.username} is now ${role === "admin" ? "an admin" : "a user"}`);
+      toast(`${user.username} is now: ${roleName(role)}`);
       reload();
     } catch (e) {
       toast(e.message, "error");
@@ -201,7 +202,7 @@ export default function AdminUsers() {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="break-all font-medium text-neutral-100">{u.username}</p>
-                  <Badge tone={isAdmin ? "indigo" : "neutral"}>{isAdmin ? "Admin" : "User"}</Badge>
+                  <Badge tone={isAdmin ? "indigo" : u.role === "teacher" ? "emerald" : "neutral"}>{roleName(u.role)}</Badge>
                   {u.is_blocked && <Badge tone="red">Blocked</Badge>}
                 </div>
                 <p className="mt-1 text-xs text-neutral-500">
@@ -212,12 +213,14 @@ export default function AdminUsers() {
                 <span className="text-xs text-neutral-500">This is you</span>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
-                  <ConfirmButton
-                    name={u.username}
-                    label={isAdmin ? "Make user" : "Make admin"}
-                    confirmLabel="Confirm role"
-                    onConfirm={() => changeRole(u, isAdmin ? "user" : "admin")}
-                  />
+                  <select
+                    value={u.role}
+                    onChange={(e) => changeRole(u, e.target.value)}
+                    aria-label={`Role of ${u.username}`}
+                    className="rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-2 text-sm text-neutral-200 outline-none focus:border-indigo-500"
+                  >
+                    {ROLES.map((r) => <option key={r} value={r}>{roleName(r)}</option>)}
+                  </select>
                   <button
                     type="button"
                     onClick={() => toggleBlock(u)}
@@ -270,7 +273,8 @@ export default function AdminUsers() {
               value={newRole}
               onChange={(e) => setNewRole(e.target.value)}
             >
-              <option value="user">User</option>
+              <option value="user">Student</option>
+              <option value="teacher">Teacher</option>
               <option value="admin">Admin</option>
             </select>
           </div>
