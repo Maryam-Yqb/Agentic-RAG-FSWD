@@ -1,3 +1,4 @@
+import ReactMarkdown from "react-markdown";
 import React, { useEffect, useState } from "react";
 import * as api from "../api/client.js";
 import { useToast } from "../context/ToastContext.jsx";
@@ -131,7 +132,10 @@ export default function StudyTools() {
     if (!summaryDocId) return;
     setSummaryBusy(true);
     try {
-      const res = await api.summarizeDocument(Number(summaryDocId));
+      const asGuide = e.nativeEvent.submitter?.value === "guide";
+      const res = asGuide
+        ? await api.getStudyGuide(Number(summaryDocId))
+        : await api.summarizeDocument(Number(summaryDocId));
       setSummaryResult(res);
     } catch (err) {
       setSummaryError(err.message);
@@ -159,7 +163,7 @@ export default function StudyTools() {
       <div className="flex flex-wrap gap-2">
         {[
           ["quiz", "Quiz"],
-          ["summary", "Document Summary"],
+          ["summary", "Summaries and Guides"],
           ["bookmarks", `Bookmarks (${bookmarks.length})`],
         ].map(([id, label]) => (
           <button
@@ -371,7 +375,10 @@ export default function StudyTools() {
                 </select>
                 <button type="submit" disabled={summaryBusy} className={button}>
                   <DocumentIcon size={16} />
-                  <span>{summaryBusy ? "Summarizing…" : "Summarize"}</span>
+                  <span>{summaryBusy ? "Working…" : "Summarize"}</span>
+                </button>
+                <button type="submit" value="guide" disabled={summaryBusy} className={secondaryButton}>
+                  Study guide
                 </button>
               </form>
             )}
@@ -385,8 +392,8 @@ export default function StudyTools() {
           {summaryResult && (
             <section className={card}>
               <h3 className="text-base font-semibold text-neutral-100">{summaryResult.filename}</h3>
-              <div className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-neutral-200">
-                {summaryResult.summary}
+              <div className="mt-3 space-y-2 text-sm leading-relaxed text-neutral-200 [&_h2]:mt-4 [&_h2]:text-base [&_h2]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
+                <ReactMarkdown>{summaryResult.guide ?? summaryResult.summary}</ReactMarkdown>
               </div>
             </section>
           )}

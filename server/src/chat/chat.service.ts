@@ -78,6 +78,7 @@ export class ChatService {
     send: Send,
     signal: AbortSignal,
     documentIds?: number[],
+    tutor = false,
   ): Promise<{ content: string; citations: Citation[]; messageId: number | null; suggestions: string[] }> {
     const { question, history, conversationId } = turn;
     const { route, passages } = await this.rag.run(
@@ -101,7 +102,7 @@ export class ChatService {
       const grounded = route === 'grounded';
       send('status', { step: grounded ? 'generating_grounded' : 'generating' });
       const messages = grounded
-        ? groundedMessages(question, history, passages)
+        ? groundedMessages(question, history, passages, tutor)
         : directMessages(question, history);
       for await (const token of this.llm.stream(messages, signal)) emit(token);
     }

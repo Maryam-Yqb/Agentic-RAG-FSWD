@@ -42,6 +42,13 @@ export class StudyController {
     return this.study.summarizeDocument(userId, id);
   }
 
+  @Post('documents/:id/guide')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('guide', 10, 60)
+  studyGuide(@UserId() userId: number, @Param('id', ParseIntPipe) id: number) {
+    return this.study.studyGuide(userId, id);
+  }
+
   @Post('bookmarks')
   createBookmark(@UserId() userId: number, @Body() body: CreateBookmarkDto) {
     return this.study.createBookmark(userId, body);

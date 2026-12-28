@@ -122,6 +122,21 @@ export const renameDocument = (id, filename) =>
 export const deleteDocument = (id) =>
   read(`/documents/${id}`, { method: "DELETE" }, "Failed to delete document");
 
+export const listFlashcards = (courseId) =>
+  read(`/study/flashcards${courseId ? `?course_id=${courseId}` : ""}`, {}, "Failed to load flashcards");
+export const generateFlashcards = (document_id, count) =>
+  read("/study/flashcards/generate", json("POST", { document_id, count }), "Failed to generate flashcards");
+export const createFlashcard = (front, back) =>
+  read("/study/flashcards", json("POST", { front, back }), "Failed to add the card");
+export const updateFlashcard = (id, front, back) =>
+  read(`/study/flashcards/${id}`, json("PATCH", { front, back }), "Failed to save the card");
+export const deleteFlashcard = (id) =>
+  read(`/study/flashcards/${id}`, { method: "DELETE" }, "Failed to delete the card");
+export const reviewFlashcard = (id, grade) =>
+  read(`/study/flashcards/${id}/review`, json("POST", { grade }), "Failed to save your answer");
+export const getStudyGuide = (id) =>
+  read(`/study/documents/${id}/guide`, { method: "POST" }, "Failed to create the study guide");
+
 export const listCourses = () => read("/courses", {}, "Failed to load courses");
 export const getCourse = (id) => read(`/courses/${id}`, {}, "Failed to load the course");
 export const createCourse = (name, color) =>
@@ -201,6 +216,7 @@ export async function streamChat(
   documentIds = [],
   editMessageId = undefined,
   courseId = undefined,
+  tutor = false,
 ) {
   const r = await authFetch(`/chat/stream`, {
     method: "POST",
@@ -211,6 +227,7 @@ export async function streamChat(
       document_ids: documentIds?.length ? documentIds : undefined,
       edit_message_id: editMessageId || undefined,
       course_id: courseId || undefined,
+      tutor: tutor || undefined,
     }),
     signal,
   });

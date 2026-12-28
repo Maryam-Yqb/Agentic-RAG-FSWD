@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsArray, IsInt, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsArray, IsBoolean, IsInt, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class ChatDto {
   @IsOptional()
@@ -23,6 +23,12 @@ export class ChatDto {
   @IsInt({ each: true })
   @ApiPropertyOptional()
   document_ids?: number[];
+
+  /** Guide with questions before giving the answer away. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  tutor?: boolean;
 
   @IsString()
   @MinLength(1)

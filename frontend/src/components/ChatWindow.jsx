@@ -65,6 +65,12 @@ export default function ChatWindow({
   const [suggestions, setSuggestions] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [courses, setCourses] = useState([]);
+  const [tutor, setTutor] = useState(() => localStorage.getItem("tutorMode") === "on");
+
+  const toggleTutor = () => {
+    localStorage.setItem("tutorMode", tutor ? "off" : "on");
+    setTutor(!tutor);
+  };
   const [selectedDocIds, setSelectedDocIds] = useState(() =>
     initialDocId ? [initialDocId] : []
   );
@@ -183,7 +189,8 @@ export default function ChatWindow({
         controller.signal,
         selectedDocIds,
         editMessageId,
-        conversationId ? undefined : courseId
+        conversationId ? undefined : courseId,
+        tutor
       );
     } catch (e) {
       if (e.name === "AbortError") {
@@ -405,6 +412,20 @@ export default function ChatWindow({
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={toggleTutor}
+          aria-pressed={tutor}
+          title="Tutor mode gives hints and asks you questions before the full answer"
+          className={`${courses.length ? "" : "mr-auto "}rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+            tutor
+              ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
+              : "border-neutral-800 bg-neutral-900 text-neutral-300 hover:text-white"
+          }`}
+        >
+          Tutor mode {tutor ? "on" : "off"}
+        </button>
 
         {courses.length > 0 && (
           <select

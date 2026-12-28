@@ -107,6 +107,12 @@ to your `JWT_SECRET`. From the command line:
 npx newman@6 run postman/StudyChat.postman_collection.json --working-dir .
 ```
 
+## Study features
+
+- **Flashcards**: generate them from a document or write your own. Grading a card Again, Hard, Good or Easy decides when it returns.
+- **Study guides**: key terms, main ideas and likely exam questions for a document.
+- **Tutor mode**: a toggle above the chat. You get a hint and a question first, then feedback and the full cited answer.
+
 ## How a question is answered
 
 1. **Rewrite** the message into a standalone question using the chat history.
@@ -134,6 +140,8 @@ All routes are under `/api`. Everything except signup, login and health needs
 | `GET /conversations/:id/messages` | Chat history |
 | `GET, POST /courses`, `GET, PATCH, DELETE /courses/:id`, `PUT /courses/:id/documents` | Courses (group documents; a chat in a course searches only those) |
 | `POST /chat/stream` | Ask a question (server-sent events) |
+| `GET, POST /study/flashcards`, `POST /study/flashcards/generate`, `PATCH, DELETE /study/flashcards/:id`, `POST /study/flashcards/:id/review` | Flashcards with spaced repetition |
+| `POST /study/documents/:id/guide` | Study guide |
 | `POST, GET /study/quizzes`, `POST /study/quizzes/:id/submit`, `POST /study/documents/:id/summary`, `GET, POST, DELETE /study/bookmarks` | Study tools (quizzes, summaries, bookmarks) |
 | `GET, POST /admin/users`, `PATCH /admin/users/:id/role`, `PATCH /admin/users/:id/block`, `DELETE /admin/users/:id`, `GET /admin/stats`, `GET /admin/feedback`, `GET /admin/audit-logs` | Admin only |
 
@@ -146,7 +154,7 @@ Held in memory per server. Set the variable to change a limit, or to `0` to swit
 | Sign in (per address and username) | 10 a minute | `RATE_LIMIT_LOGIN` |
 | Sign up (per address) | 60 an hour | `RATE_LIMIT_SIGNUP` |
 | Chat questions (per user) | 30 a minute | `RATE_LIMIT_CHAT` |
-| Quiz generation / summaries (per user) | 10 a minute each | `RATE_LIMIT_QUIZ`, `RATE_LIMIT_SUMMARY` |
+| Quizzes, summaries, study guides, flashcard generation (per user) | 10 a minute each | `RATE_LIMIT_QUIZ`, `RATE_LIMIT_SUMMARY`, `RATE_LIMIT_GUIDE`, `RATE_LIMIT_FLASHCARDS` |
 
 ## Deploy
 

@@ -42,7 +42,7 @@ export class ChatController {
     let messageId: number | null = null;
     let suggestions: string[] = [];
     try {
-      const result = await this.chat.answer(userId, turn, send, abort.signal, body.document_ids);
+      const result = await this.chat.answer(userId, turn, send, abort.signal, body.document_ids, body.tutor);
       content = result.content;
       citations = result.citations;
       messageId = result.messageId;

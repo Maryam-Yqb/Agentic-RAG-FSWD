@@ -7,6 +7,7 @@ import Documents from "./pages/Documents.jsx";
 import DocumentForm from "./pages/DocumentForm.jsx";
 import DocumentDetails from "./pages/DocumentDetails.jsx";
 import ChatPage from "./pages/ChatPage.jsx";
+import Flashcards from "./pages/Flashcards.jsx";
 import Courses from "./pages/Courses.jsx";
 import CourseDetails from "./pages/CourseDetails.jsx";
 import Profile from "./pages/Profile.jsx";
@@ -49,6 +50,7 @@ export default function App() {
           <Route path="/courses" element={<Courses />} />
           <Route path="/courses/:id" element={<CourseDetails />} />
           <Route path="/chat" element={<ChatPage />} />
+          <Route path="/flashcards" element={<Flashcards />} />
           <Route path="/study" element={<StudyTools />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={<Settings />} />
