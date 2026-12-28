@@ -15,7 +15,8 @@ export type Passage = {
   content: string;
 };
 
-const CANDIDATES = 8;
+const CANDIDATES = 16;
+const FUSED_CANDIDATES = 12;
 const TOP_N = 6;
 const RRF_K = 60;
 
@@ -35,6 +36,50 @@ export function fuse(rankings: Passage[][], limit = TOP_N): Passage[] {
     .map((entry) => entry.passage);
 }
 
+/** Fast lexical+position reranker boosting exact query-term coverage and phrase matches on top of RRF order. */
+export function rerank(query: string, passages: Passage[], limit = TOP_N): Passage[] {
+  if (passages.length <= 1) return passages.slice(0, limit);
+
+  const rawTerms = query.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const longTerms = rawTerms.filter((t) => t.length >= 2);
+  const terms = [...new Set(longTerms.length ? longTerms : rawTerms)];
+  if (!terms.length) return passages.slice(0, limit);
+
+  const normalizedQuery = terms.join(' ');
+  const bigrams = terms.length >= 2 ? terms.slice(0, -1).map((t, i) => `${t} ${terms[i + 1]}`) : [];
+
+  return passages
+    .map((passage, idx) => {
+      const content = passage.content.toLowerCase();
+      let matched = 0;
+      let earliestPos = content.length;
+
+      for (const term of terms) {
+        const pos = content.indexOf(term);
+        if (pos !== -1) {
+          matched++;
+          if (pos < earliestPos) earliestPos = pos;
+        }
+      }
+
+      const coverage = matched / terms.length;
+      const exactPhrase = terms.length >= 2 && content.includes(normalizedQuery) ? 0.5 : 0;
+      const bigramHits = bigrams.filter((bg) => content.includes(bg)).length;
+      const bigramScore = bigrams.length ? (bigramHits / bigrams.length) * 0.25 : 0;
+      const positionBonus = matched > 0 ? Math.max(0, 1 - earliestPos / Math.max(content.length, 1)) * 0.1 : 0;
+      const rrfBase = 1 / (1 + idx);
+
+      return {
+        passage,
+        idx,
+        score: rrfBase + coverage * 0.6 + exactPhrase + bigramScore + positionBonus,
+      };
+    })
+    .sort((a, b) => b.score - a.score || a.idx - b.idx)
+    .slice(0, limit)
+    .map((entry) => entry.passage);
+}
+
 /** Hybrid search across the asking user's private documents and the shared knowledge base. */
 @Injectable()
 export class RetrievalService {
@@ -43,36 +88,53 @@ export class RetrievalService {
     private readonly embeddings: EmbeddingService,
   ) {}
 
-  async hasDocuments(userId: number) {
+  async hasDocuments(userId: number, documentIds?: number[]) {
+    if (documentIds?.length) {
+      const rows = (await this.documents.query(
+        'SELECT EXISTS(SELECT 1 FROM documents WHERE (user_id = $1 OR is_shared = true) AND id = ANY($2)) AS exists',
+        [userId, documentIds],
+      )) as Array<{ exists: boolean }>;
+      return Boolean(rows[0]?.exists);
+    }
     return this.documents.exists({ where: [{ userId }, { isShared: true }] });
   }
 
-  async search(userId: number, query: string): Promise<Passage[]> {
+  async search(
+    userId: number,
+    query: string,
+    documentIds?: number[],
+    onStep?: (step: string) => void,
+  ): Promise<Passage[]> {
     const [vector] = await this.embeddings.embed([query]);
     const embedding = JSON.stringify(vector);
 
     // raw SQL: TypeORM's query builder has no pgvector or full-text operators
     const select = `SELECT c.id, c.document_id, d.filename, d.mime_type, d.unit_label, c.page, c.content
       FROM chunks c JOIN documents d ON d.id = c.document_id`;
+    const scopeFilter = documentIds?.length ? ' AND d.id = ANY($3)' : '';
+    const semanticParams = documentIds?.length ? [userId, embedding, documentIds] : [userId, embedding];
+    const keywordParams = documentIds?.length ? [userId, query, documentIds] : [userId, query];
 
     const byMeaning = this.documents.query(
       `${select}
-       WHERE (d.user_id = $1 OR d.is_shared = true)
+       WHERE (d.user_id = $1 OR d.is_shared = true)${scopeFilter}
        ORDER BY c.embedding <=> $2::vector
        LIMIT ${CANDIDATES}`,
-      [userId, embedding],
+      semanticParams,
     ) as Promise<Passage[]>;
 
     // match any of the words (not all), then let the rank sort them
     const byKeyword = this.documents.query(
       `${select},
        LATERAL (SELECT replace(plainto_tsquery('english', $2)::text, '&', '|')::tsquery AS q) k
-       WHERE (d.user_id = $1 OR d.is_shared = true) AND c.search @@ k.q
+       WHERE (d.user_id = $1 OR d.is_shared = true)${scopeFilter} AND c.search @@ k.q
        ORDER BY ts_rank_cd(c.search, k.q) DESC
        LIMIT ${CANDIDATES}`,
-      [userId, query],
+      keywordParams,
     ) as Promise<Passage[]>;
 
-    return fuse(await Promise.all([byMeaning, byKeyword]));
+    const fused = fuse(await Promise.all([byMeaning, byKeyword]), FUSED_CANDIDATES);
+    onStep?.('reranking');
+    return rerank(query, fused, TOP_N);
   }
 }

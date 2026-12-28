@@ -5,6 +5,7 @@ import useAsync from "../hooks/useAsync.js";
 import { useToast } from "../context/ToastContext.jsx";
 import {
   Badge,
+  button,
   card,
   ConfirmButton,
   ErrorMessage,
@@ -12,6 +13,7 @@ import {
   Page,
   secondaryButton,
 } from "../components/ui.jsx";
+import { SparklesIcon } from "../components/Icons.jsx";
 import * as api from "../api/client.js";
 
 function docTypeLabel(mimeType) {
@@ -100,12 +102,21 @@ export default function DocumentDetails() {
     <Page
       title={data.filename}
       actions={
-        canEdit ? (
-          <>
-            <Link to={`/documents/${data.id}/edit`} className={secondaryButton}>Edit</Link>
-            <ConfirmButton onConfirm={remove} />
-          </>
-        ) : null
+        <>
+          <Link
+            to={`/chat?doc=${data.id}&q=${encodeURIComponent(`Summarize the key points of ${data.filename}`)}`}
+            className={button}
+          >
+            <SparklesIcon size={16} />
+            <span>Ask AI</span>
+          </Link>
+          {canEdit && (
+            <>
+              <Link to={`/documents/${data.id}/edit`} className={secondaryButton}>Edit</Link>
+              <ConfirmButton onConfirm={remove} />
+            </>
+          )}
+        </>
       }
     >
       <div className="flex flex-wrap items-center gap-2.5 text-sm text-neutral-400">

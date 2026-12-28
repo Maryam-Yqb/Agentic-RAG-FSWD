@@ -77,3 +77,12 @@ export const groundedMessages = (question: string, history: Turn[], passages: Pa
     content: `Conversation history:\n${historyText(history)}\n\nSources:\n${passagesText(passages)}\n\nQuestion: ${question}`,
   },
 ];
+
+export const suggestionsPrompt = (question: string, answer: string) =>
+  `Based on this Q&A, suggest 2 to 3 short, relevant follow-up questions the student might ask next.
+Keep each suggestion concise (under 12 words).
+
+Question: ${question}
+Answer: ${answer.slice(0, 1500)}
+
+Respond ONLY with JSON: {"suggestions": ["...", "...", "..."]}`;

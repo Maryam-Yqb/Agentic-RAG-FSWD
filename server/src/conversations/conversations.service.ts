@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Conversation, Message } from '../database/entities';
 
 const toConversation = (c: Conversation) => ({
@@ -10,12 +10,27 @@ const toConversation = (c: Conversation) => ({
   created_at: c.createdAt,
 });
 
+const parseCitations = (raw: string | null): unknown => {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
 const toMessage = (m: Message) => ({
   id: m.id,
   role: m.role,
   content: m.content,
   citations: m.citations,
+  feedback: m.feedback ?? null,
   created_at: m.createdAt,
+});
+
+const toExportMessage = (m: Message) => ({
+  ...toMessage(m),
+  citations: parseCitations(m.citations),
 });
 
 @Injectable()
@@ -59,5 +74,42 @@ export class ConversationsService {
     await this.getOwned(userId, id);
     await this.conversations.delete({ id });
     return { ok: true };
+  }
+
+  async removeAll(userId: number) {
+    const result = await this.conversations.delete({ userId });
+    return { ok: true, deleted: result.affected ?? 0 };
+  }
+
+  async exportAll(userId: number) {
+    const convs = await this.conversations.find({ where: { userId }, order: { pinned: 'DESC', id: 'DESC' } });
+    const ids = convs.map((c) => c.id);
+    const messages = ids.length
+      ? await this.messageRows.find({ where: { conversationId: In(ids) }, order: { id: 'ASC' } })
+      : [];
+
+    const byConversation = new Map<number, ReturnType<typeof toExportMessage>[]>();
+    for (const m of messages) {
+      const list = byConversation.get(m.conversationId) ?? [];
+      list.push(toExportMessage(m));
+      byConversation.set(m.conversationId, list);
+    }
+
+    return {
+      exported_at: new Date().toISOString(),
+      conversations: convs.map((c) => ({
+        ...toConversation(c),
+        messages: byConversation.get(c.id) ?? [],
+      })),
+    };
+  }
+
+  async setFeedback(userId: number, conversationId: number, messageId: number, feedback: 'up' | 'down' | null) {
+    await this.getOwned(userId, conversationId);
+    const message = await this.messageRows.findOneBy({ id: messageId, conversationId });
+    if (!message) throw new NotFoundException('Message not found');
+    message.feedback = feedback;
+    await this.messageRows.save(message);
+    return { id: message.id, feedback: message.feedback };
   }
 }

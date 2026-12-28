@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class UpdateConversationDto {
   @IsOptional()
@@ -12,4 +12,10 @@ export class UpdateConversationDto {
   @IsOptional()
   @IsBoolean()
   pinned?: boolean;
+}
+
+export class MessageFeedbackDto {
+  @IsOptional()
+  @IsIn(['up', 'down'])
+  feedback!: 'up' | 'down' | null;
 }

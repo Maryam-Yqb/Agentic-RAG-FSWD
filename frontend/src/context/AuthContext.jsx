@@ -44,8 +44,18 @@ export function AuthProvider({ children }) {
     setUsername(null);
   };
 
+  const updateUsername = (next) => {
+    localStorage.setItem("username", next);
+    setUsername(next);
+  };
+
+  const updateToken = (nextToken) => {
+    localStorage.setItem("token", nextToken);
+    setToken(nextToken);
+  };
+
   return (
-    <AuthContext.Provider value={{ username, token, profile, doLogin, doSignup, logout }}>
+    <AuthContext.Provider value={{ username, token, profile, doLogin, doSignup, logout, updateUsername, updateToken }}>
       {children}
     </AuthContext.Provider>
   );

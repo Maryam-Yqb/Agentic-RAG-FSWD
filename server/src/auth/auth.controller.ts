@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
-import { CurrentUser, AuthUser } from './auth-user';
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, UseGuards } from '@nestjs/common';
+import { AuthUser, CurrentUser } from './auth-user';
 import { AuthService } from './auth.service';
-import { CredentialsDto, SignupDto } from './credentials.dto';
+import { ChangePasswordDto, ChangeUsernameDto, CredentialsDto, DeleteAccountDto, SignupDto } from './credentials.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 @Controller('auth')
@@ -23,5 +23,23 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   me(@CurrentUser() { id, username, role, createdAt }: AuthUser) {
     return { id, username, role, created_at: createdAt };
+  }
+
+  @Patch('username')
+  @UseGuards(JwtAuthGuard)
+  changeUsername(@CurrentUser() actor: AuthUser, @Body() body: ChangeUsernameDto) {
+    return this.auth.changeUsername(actor, body.username);
+  }
+
+  @Patch('password')
+  @UseGuards(JwtAuthGuard)
+  changePassword(@CurrentUser() actor: AuthUser, @Body() body: ChangePasswordDto) {
+    return this.auth.changePassword(actor, body);
+  }
+
+  @Delete('account')
+  @UseGuards(JwtAuthGuard)
+  deleteAccount(@CurrentUser() actor: AuthUser, @Body() body: DeleteAccountDto) {
+    return this.auth.deleteAccount(actor, body);
   }
 }

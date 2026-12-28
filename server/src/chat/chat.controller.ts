@@ -16,7 +16,7 @@ export class ChatController {
   @Post('stream')
   async stream(@UserId() userId: number, @Body() body: ChatDto, @Res() res: Response) {
     // runs before any header is sent, so a bad conversation id is a normal 404
-    const turn = await this.chat.start(userId, body.message, body.conversation_id);
+    const turn = await this.chat.start(userId, body.message, body.conversation_id, body.edit_message_id);
 
     const abort = new AbortController();
     res.on('close', () => abort.abort());
@@ -32,8 +32,13 @@ export class ChatController {
     };
 
     let citations: object[] = [];
+    let messageId: number | null = null;
+    let suggestions: string[] = [];
     try {
-      citations = await this.chat.answer(userId, turn, send, abort.signal);
+      const result = await this.chat.answer(userId, turn, send, abort.signal, body.document_ids);
+      citations = result.citations;
+      messageId = result.messageId;
+      suggestions = result.suggestions;
     } catch (e) {
       if (!abort.signal.aborted) {
         // details stay in the server log
@@ -41,7 +46,13 @@ export class ChatController {
         send('token', { text: '\n\n⚠️ Something went wrong while answering. Please try again.' });
       }
     }
-    send('done', { conversation_id: turn.conversationId, citations });
+    send('done', {
+      conversation_id: turn.conversationId,
+      user_message_id: turn.userMessageId,
+      message_id: messageId,
+      citations,
+      suggestions,
+    });
     res.end();
   }
 }

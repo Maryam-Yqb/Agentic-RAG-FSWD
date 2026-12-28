@@ -1,14 +1,21 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConversationsService } from '../conversations/conversations.service';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { LessThan, MoreThan, Repository } from 'typeorm';
 import { Message } from '../database/entities';
 import { buildCitations, Citation } from './citations';
 import { LlmService } from './llm.service';
-import { directMessages, groundedMessages, NO_DOCUMENTS_ANSWER, NOT_FOUND_ANSWER, Turn } from './prompts';
+import {
+  directMessages,
+  groundedMessages,
+  NO_DOCUMENTS_ANSWER,
+  NOT_FOUND_ANSWER,
+  suggestionsPrompt,
+  Turn,
+} from './prompts';
 import { RagService } from './rag.service';
 
-type PreparedTurn = { conversationId: number; question: string; history: Turn[] };
+type PreparedTurn = { conversationId: number; userMessageId: number; question: string; history: Turn[] };
 type Send = (event: 'status' | 'token', data: object) => void;
 
 @Injectable()
@@ -22,11 +29,34 @@ export class ChatService {
     private readonly llm: LlmService,
   ) {}
 
-  /** Finds or creates the conversation and saves the user's message. */
-  async start(userId: number, question: string, conversationId?: number | null): Promise<PreparedTurn> {
+  /** Finds or creates the conversation and saves (or edits) the user's message. */
+  async start(
+    userId: number,
+    question: string,
+    conversationId?: number | null,
+    editMessageId?: number,
+  ): Promise<PreparedTurn> {
     const id = conversationId
       ? (await this.conversations.getOwned(userId, conversationId)).id
       : (await this.conversations.create(userId, question.slice(0, 40))).id;
+
+    if (conversationId && editMessageId) {
+      const target = await this.messages.findOneBy({ id: editMessageId, conversationId: id, role: 'user' });
+      if (!target) throw new NotFoundException('Message not found');
+
+      await this.messages.manager.transaction(async (manager) => {
+        await manager.delete(Message, { conversationId: id, id: MoreThan(editMessageId) });
+        await manager.update(Message, { id: editMessageId }, { content: question });
+      });
+
+      const recent = await this.messages.find({
+        where: { conversationId: id, id: LessThan(editMessageId) },
+        order: { id: 'DESC' },
+        take: 6,
+        select: { id: true, role: true, content: true },
+      });
+      return { conversationId: id, userMessageId: editMessageId, question, history: recent.reverse() };
+    }
 
     const recent = await this.messages.find({
       where: { conversationId: id },
@@ -34,16 +64,25 @@ export class ChatService {
       take: 6,
       select: { id: true, role: true, content: true },
     });
-    await this.messages.insert({ conversationId: id, role: 'user', content: question });
-    return { conversationId: id, question, history: recent.reverse() };
+    const savedUser = await this.messages.save(
+      this.messages.create({ conversationId: id, role: 'user', content: question }),
+    );
+    return { conversationId: id, userMessageId: savedUser.id, question, history: recent.reverse() };
   }
 
-  /** Streams the answer, saves it, and returns its citations. */
-  async answer(userId: number, turn: PreparedTurn, send: Send, signal: AbortSignal): Promise<Citation[]> {
+  /** Streams the answer, saves it, and returns citations, saved messageId, and follow-up suggestions. */
+  async answer(
+    userId: number,
+    turn: PreparedTurn,
+    send: Send,
+    signal: AbortSignal,
+    documentIds?: number[],
+  ): Promise<{ citations: Citation[]; messageId: number | null; suggestions: string[] }> {
     const { question, history, conversationId } = turn;
-    send('status', { step: 'rewriting_query' });
-    const { route, passages } = await this.rag.run(userId, question, history);
-    if (signal.aborted) return [];
+    const { route, passages } = await this.rag.run(userId, question, history, documentIds, (step) =>
+      send('status', { step }),
+    );
+    if (signal.aborted) return { citations: [], messageId: null, suggestions: [] };
 
     let text = '';
     const emit = (token: string) => {
@@ -63,17 +102,39 @@ export class ChatService {
     }
 
     const citations = route === 'grounded' ? buildCitations(passages, text) : [];
+    let messageId: number | null = null;
     try {
-      await this.messages.insert({
-        conversationId,
-        role: 'assistant',
-        content: text,
-        citations: citations.length ? JSON.stringify(citations) : null,
-      });
+      const saved = await this.messages.save(
+        this.messages.create({
+          conversationId,
+          role: 'assistant',
+          content: text,
+          citations: citations.length ? JSON.stringify(citations) : null,
+        }),
+      );
+      messageId = saved.id;
     } catch (e) {
       // the answer is already on screen; a failed save must not break the stream
       this.logger.error(`Could not save the answer: ${e}`);
     }
-    return citations;
+
+    const suggestions =
+      route === 'grounded' && !signal.aborted ? await this.generateSuggestions(question, text) : [];
+
+    return { citations, messageId, suggestions };
+  }
+
+  private async generateSuggestions(question: string, answer: string): Promise<string[]> {
+    try {
+      const raw = await this.llm.complete(suggestionsPrompt(question, answer), { json: true });
+      const parsed = JSON.parse(raw) as { suggestions?: unknown };
+      if (!Array.isArray(parsed?.suggestions)) return [];
+      return parsed.suggestions
+        .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        .map((s) => s.trim())
+        .slice(0, 3);
+    } catch {
+      return [];
+    }
   }
 }

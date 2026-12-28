@@ -14,7 +14,7 @@ const { LlmService } = require('../dist/chat/llm.service');
 const { DataSource } = require('typeorm');
 
 const names = [`chat_a_${Date.now()}`, `chat_b_${Date.now()}`];
-let app, base, owner, other;
+let app, base, owner, other, physicsDocId;
 let script, prompts, finalMessages;
 
 const post = (token, path, body) =>
@@ -24,8 +24,8 @@ const post = (token, path, body) =>
     body: JSON.stringify(body),
   });
 
-async function ask(token, message, conversation_id = null) {
-  const r = await post(token, '/chat/stream', { message, conversation_id });
+async function ask(token, message, conversation_id = null, document_ids = undefined) {
+  const r = await post(token, '/chat/stream', { message, conversation_id, document_ids });
   assert.equal(r.status, 200);
   const events = (await r.text())
     .split('\n\n')
@@ -37,7 +37,8 @@ async function ask(token, message, conversation_id = null) {
   const done = events.at(-1);
   assert.equal(done.event, 'done');
   const text = events.filter((e) => e.event === 'token').map((e) => e.data.text).join('');
-  return { text, ...done.data };
+  const statuses = events.filter((e) => e.event === 'status').map((e) => e.data.step);
+  return { text, statuses, ...done.data };
 }
 
 async function uploadImage(token, filename, words) {
@@ -56,6 +57,7 @@ async function uploadImage(token, filename, words) {
     body: form,
   });
   assert.equal(r.status, 201);
+  return r.json();
 }
 
 before(async () => {
@@ -66,6 +68,9 @@ before(async () => {
     prompts.push(prompt);
     if (prompt.startsWith('A student')) return JSON.stringify({ requires_rag: script.search });
     if (prompt.startsWith('You judge')) return JSON.stringify({ sufficient: script.sufficient, feedback: 'more' });
+    if (prompt.includes('"suggestions"')) {
+      return JSON.stringify({ suggestions: ['How is resistance defined?', 'Give an example of Ohm law'] });
+    }
     return 'what relates voltage and current';
   };
   llm.stream = async function* (messages) {
@@ -82,7 +87,7 @@ before(async () => {
       return (await r.json()).access_token;
     }),
   );
-  await uploadImage(owner, 'physics.png', 'Ohm law relates voltage and current');
+  physicsDocId = (await uploadImage(owner, 'physics.png', 'Ohm law relates voltage and current')).id;
 });
 
 beforeEach(() => {
@@ -145,4 +150,55 @@ test('reports a model failure without leaking details', async () => {
   const reply = await ask(owner, 'What is Ohm law?');
   assert.match(reply.text, /Something went wrong/);
   assert.doesNotMatch(reply.text, /secret/);
+});
+
+test('streams agentic steps, supports document scoping, follow-up suggestions, and message feedback', async () => {
+  const reply = await ask(owner, 'What relates voltage and current?', null, [physicsDocId]);
+  assert.ok(reply.statuses.includes('routing'));
+  assert.ok(reply.statuses.includes('retrieving'));
+  assert.ok(reply.statuses.includes('reranking'));
+  assert.ok(reply.statuses.includes('grading'));
+  assert.ok(reply.statuses.includes('generating_grounded'));
+  assert.equal(reply.citations.length, 1);
+  assert.equal(reply.citations[0].source, 'physics.png');
+  assert.deepEqual(reply.suggestions, ['How is resistance defined?', 'Give an example of Ohm law']);
+  assert.ok(reply.message_id);
+
+  const up = await fetch(`${base}/conversations/${reply.conversation_id}/messages/${reply.message_id}/feedback`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${owner}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ feedback: 'up' }),
+  });
+  assert.equal(up.status, 200);
+  assert.equal((await up.json()).feedback, 'up');
+
+  const forbidden = await fetch(`${base}/conversations/${reply.conversation_id}/messages/${reply.message_id}/feedback`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${other}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ feedback: 'down' }),
+  });
+  assert.equal(forbidden.status, 403);
+
+  const saved = await fetch(`${base}/conversations/${reply.conversation_id}/messages`, {
+    headers: { Authorization: `Bearer ${owner}` },
+  }).then((r) => r.json());
+  assert.equal(saved[1].feedback, 'up');
+
+  // Add a second turn, then edit the first user prompt and verify later messages are replaced
+  await ask(owner, 'Follow-up question', reply.conversation_id);
+  const edited = await post(owner, '/chat/stream', {
+    conversation_id: reply.conversation_id,
+    edit_message_id: reply.user_message_id,
+    message: 'Edited Ohm law question',
+  });
+  assert.equal(edited.status, 200);
+  await edited.text();
+
+  const afterEdit = await fetch(`${base}/conversations/${reply.conversation_id}/messages`, {
+    headers: { Authorization: `Bearer ${owner}` },
+  }).then((r) => r.json());
+  assert.equal(afterEdit.length, 2);
+  assert.equal(afterEdit[0].id, reply.user_message_id);
+  assert.equal(afterEdit[0].content, 'Edited Ohm law question');
+  assert.equal(afterEdit[1].role, 'assistant');
 });

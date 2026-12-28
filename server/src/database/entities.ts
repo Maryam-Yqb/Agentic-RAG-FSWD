@@ -32,6 +32,9 @@ export class User {
   @Column({ type: 'enum', enum: Role, enumName: 'user_role', default: Role.User })
   role!: Role;
 
+  @Column({ name: 'token_version', type: 'int', default: 0 })
+  tokenVersion!: number;
+
   @createdAt()
   createdAt!: Date;
 
@@ -73,7 +76,7 @@ export class Document {
   @createdAt()
   createdAt!: Date;
 
-  @ManyToOne(() => User, (user) => user.documents, { onDelete: 'CASCADE', nullable: true })
+  @ManyToOne(() => User, (user) => user.documents, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'user_id' })
   user?: Relation<User> | null;
 
@@ -150,6 +153,9 @@ export class Message {
   /** JSON string, parsed by the frontend. */
   @Column({ type: 'text', nullable: true })
   citations!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  feedback!: 'up' | 'down' | null;
 
   @createdAt()
   createdAt!: Date;

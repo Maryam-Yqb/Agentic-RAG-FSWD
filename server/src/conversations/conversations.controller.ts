@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { UserId } from '../auth/auth-user';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { UpdateConversationDto } from './conversation.dto';
+import { MessageFeedbackDto, UpdateConversationDto } from './conversation.dto';
 import { ConversationsService } from './conversations.service';
 
 @Controller('conversations')
@@ -14,9 +14,19 @@ export class ConversationsController {
     return this.conversations.list(userId);
   }
 
+  @Get('export')
+  exportAll(@UserId() userId: number) {
+    return this.conversations.exportAll(userId);
+  }
+
   @Post()
   create(@UserId() userId: number) {
     return this.conversations.create(userId);
+  }
+
+  @Delete()
+  removeAll(@UserId() userId: number) {
+    return this.conversations.removeAll(userId);
   }
 
   @Get(':id/messages')
@@ -35,5 +45,15 @@ export class ConversationsController {
   @Delete(':id')
   remove(@UserId() userId: number, @Param('id', ParseIntPipe) id: number) {
     return this.conversations.remove(userId, id);
+  }
+
+  @Patch(':id/messages/:messageId/feedback')
+  setFeedback(
+    @UserId() userId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('messageId', ParseIntPipe) messageId: number,
+    @Body() body: MessageFeedbackDto,
+  ) {
+    return this.conversations.setFeedback(userId, id, messageId, body.feedback ?? null);
   }
 }

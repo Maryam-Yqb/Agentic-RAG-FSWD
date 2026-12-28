@@ -10,6 +10,8 @@ const State = Annotation.Root({
   userId: Annotation<number>,
   question: Annotation<string>,
   history: Annotation<Turn[]>,
+  documentIds: Annotation<number[] | undefined>,
+  onStep: Annotation<((step: string) => void) | undefined>,
   query: Annotation<string>,
   passages: Annotation<Passage[]>,
   feedback: Annotation<string>,
@@ -41,9 +43,15 @@ export class RagService {
     private readonly retrieval: RetrievalService,
   ) {}
 
-  async run(userId: number, question: string, history: Turn[]) {
+  async run(
+    userId: number,
+    question: string,
+    history: Turn[],
+    documentIds?: number[],
+    onStep?: (step: string) => void,
+  ) {
     const result = await this.graph.invoke(
-      { userId, question, history, retries: 0, passages: [] },
+      { userId, question, history, documentIds, onStep, retries: 0, passages: [] },
       { recursionLimit: 10 + this.maxRetries * 3 },
     );
     return { route: result.route, passages: result.passages };
@@ -51,18 +59,26 @@ export class RagService {
 
   private build() {
     return new StateGraph(State)
-      .addNode('rewrite', async (s) => ({
-        query: (await this.llm.complete(rewritePrompt(s.question, s.history))) || s.question,
-      }))
+      .addNode('rewrite', async (s) => {
+        s.onStep?.('rewriting_query');
+        return {
+          query: (await this.llm.complete(rewritePrompt(s.question, s.history))) || s.question,
+        };
+      })
       .addNode('decide', async (s) => {
+        s.onStep?.('routing');
         const reply = parseJson(await this.llm.complete(routePrompt(s.query), { json: true }));
         if (reply.requires_rag === false) return { route: 'direct' as const };
         // nothing to search: don't spend retries on an empty library
-        if (!(await this.retrieval.hasDocuments(s.userId))) return { route: 'no_documents' as const };
+        if (!(await this.retrieval.hasDocuments(s.userId, s.documentIds))) return { route: 'no_documents' as const };
         return {};
       })
-      .addNode('retrieve', async (s) => ({ passages: await this.retrieval.search(s.userId, s.query) }))
+      .addNode('retrieve', async (s) => {
+        s.onStep?.('retrieving');
+        return { passages: await this.retrieval.search(s.userId, s.query, s.documentIds, s.onStep) };
+      })
       .addNode('grade', async (s) => {
+        s.onStep?.('grading');
         const reply = parseJson(
           await this.llm.complete(gradePrompt(s.question, s.query, s.passages), { json: true }),
         );
@@ -72,12 +88,15 @@ export class RagService {
         if (s.retries >= this.maxRetries) return { sufficient, route: 'not_found' as const };
         return { sufficient, feedback: String(reply.feedback ?? '') };
       })
-      .addNode('improve', async (s) => ({
-        query:
-          (await this.llm.complete(improvePrompt(s.question, s.query, s.feedback), { temperature: 0.3 })) ||
-          s.query,
-        retries: s.retries + 1,
-      }))
+      .addNode('improve', async (s) => {
+        s.onStep?.('improving_query');
+        return {
+          query:
+            (await this.llm.complete(improvePrompt(s.question, s.query, s.feedback), { temperature: 0.3 })) ||
+            s.query,
+          retries: s.retries + 1,
+        };
+      })
       .addEdge(START, 'rewrite')
       .addEdge('rewrite', 'decide')
       .addConditionalEdges('decide', (s) => (s.route ? END : 'retrieve'), ['retrieve', END])

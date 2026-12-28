@@ -83,6 +83,7 @@ login page also includes **Demo Student** and **Demo Admin** quick-login buttons
 ## UI Highlights
 
 - **Chat management**: `⋮` menu on each chat with Rename, Pin/Unpin (persisted in PostgreSQL), and Delete with confirmation, plus a sidebar search modal (`Ctrl+K` / `Cmd+K`) showing recent chats with dates and live filtering.
+- **Modern RAG chat**: document scoping (`Sources` filter), live agentic step indicators (`rewriting` → `routing` → `retrieving` → `reranking` → `grading` → `generating`), **Stop** streaming, inline clickable `[N]` citations, follow-up question suggestion chips, **Thumbs Up / Thumbs Down** message feedback, **Regenerate**, and **Export .md**.
 - **Citation jump-to-source**: clicking **Open document** from a citation scrolls to the exact page, slide, or section and highlights the cited text.
 - **Admin sidebar**: **Users** (role management) and **Audit Log** appear in the sidebar for admin accounts.
 

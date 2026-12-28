@@ -4,6 +4,8 @@ import { InitialSchema1700000000000 } from './migrations/1700000000000-initial-s
 import { RolesAndAudit1700000000001 } from './migrations/1700000000001-roles-and-audit';
 import { SharedKnowledgeBase1700000000002 } from './migrations/1700000000002-shared-knowledge-base';
 import { PinnedConversations1700000000003 } from './migrations/1700000000003-pinned-conversations';
+import { MessageFeedback1700000000004 } from './migrations/1700000000004-message-feedback';
+import { SettingsAndSession1700000000005 } from './migrations/1700000000005-settings-and-session';
 
 export const databaseOptions = (): DataSourceOptions => ({
   type: 'postgres',
@@ -14,6 +16,8 @@ export const databaseOptions = (): DataSourceOptions => ({
     RolesAndAudit1700000000001,
     SharedKnowledgeBase1700000000002,
     PinnedConversations1700000000003,
+    MessageFeedback1700000000004,
+    SettingsAndSession1700000000005,
   ],
   // the schema only changes through migrations
   synchronize: false,

@@ -123,22 +123,54 @@ export const deleteDocument = (id) =>
   read(`/documents/${id}`, { method: "DELETE" }, "Failed to delete document");
 
 export const getProfile = () => read("/auth/me", {}, "Failed to load your profile");
+export const changeUsername = (username) =>
+  read("/auth/username", json("PATCH", { username }), "Failed to change username");
+export const changePassword = (current_password, new_password, confirm_password) =>
+  read(
+    "/auth/password",
+    json("PATCH", { current_password, new_password, confirm_password }),
+    "Failed to change password"
+  );
+export const deleteAccount = (password, confirmation) =>
+  read("/auth/account", json("DELETE", { password, confirmation }), "Failed to delete account");
+export const exportChats = () => read("/conversations/export", {}, "Failed to export chats");
+export const deleteAllChats = () =>
+  read("/conversations", { method: "DELETE" }, "Failed to delete all chats");
 export const listUsers = () => read("/admin/users", {}, "Failed to load users");
 export const setUserRole = (id, role) =>
   read(`/admin/users/${id}/role`, json("PATCH", { role }), "Failed to change the role");
 export const listAuditLogs = ({ limit, offset }) =>
   read(`/admin/audit-logs?limit=${limit}&offset=${offset}`, {}, "Failed to load the activity log");
 
+export const setMessageFeedback = (conversationId, messageId, feedback) =>
+  read(
+    `/conversations/${conversationId}/messages/${messageId}/feedback`,
+    json("PATCH", { feedback }),
+    "Failed to save feedback"
+  );
+
 /**
  * Streams the agentic pipeline via SSE (fetch + ReadableStream, since EventSource
  * doesn't support custom Authorization headers or POST bodies).
  * Calls onEvent(eventName, data) for "status", "token", and "done" events.
  */
-export async function streamChat(conversationId, message, onEvent, signal) {
+export async function streamChat(
+  conversationId,
+  message,
+  onEvent,
+  signal,
+  documentIds = [],
+  editMessageId = undefined,
+) {
   const r = await authFetch(`/chat/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ conversation_id: conversationId, message }),
+    body: JSON.stringify({
+      conversation_id: conversationId,
+      message,
+      document_ids: documentIds?.length ? documentIds : undefined,
+      edit_message_id: editMessageId || undefined,
+    }),
     signal,
   });
   if (!r.ok || !r.body) throw new Error("Chat stream failed");

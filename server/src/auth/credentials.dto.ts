@@ -1,4 +1,9 @@
-import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { Equals, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+
+const USERNAME_PATTERN = /^[A-Za-z0-9_.-]{3,32}$/;
+const USERNAME_MSG = 'Username must be 3-32 letters, numbers, dots, dashes or underscores';
+const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d)/;
+const PASSWORD_MSG = 'Password must include a letter and a number';
 
 /** Login only checks shape, so accounts made before these rules still work. */
 export class CredentialsDto {
@@ -16,14 +21,44 @@ export class CredentialsDto {
 
 // The frontend repeats these rules in src/validation.js.
 export class SignupDto {
-  @Matches(/^[A-Za-z0-9_.-]{3,32}$/, {
-    message: 'Username must be 3-32 letters, numbers, dots, dashes or underscores',
-  })
+  @Matches(USERNAME_PATTERN, { message: USERNAME_MSG })
   username!: string;
 
   @IsString()
   @MinLength(8, { message: 'Password must be at least 8 characters' })
   @MaxLength(72, { message: 'Password must be at most 72 characters' })
-  @Matches(/^(?=.*[A-Za-z])(?=.*\d)/, { message: 'Password must include a letter and a number' })
+  @Matches(PASSWORD_PATTERN, { message: PASSWORD_MSG })
   password!: string;
+}
+
+export class ChangeUsernameDto {
+  @Matches(USERNAME_PATTERN, { message: USERNAME_MSG })
+  username!: string;
+}
+
+export class ChangePasswordDto {
+  @IsString()
+  @MinLength(1, { message: 'Current password is required' })
+  @MaxLength(72)
+  current_password!: string;
+
+  @IsString()
+  @MinLength(8, { message: 'Password must be at least 8 characters' })
+  @MaxLength(72, { message: 'Password must be at most 72 characters' })
+  @Matches(PASSWORD_PATTERN, { message: PASSWORD_MSG })
+  new_password!: string;
+
+  @IsString()
+  confirm_password!: string;
+}
+
+export class DeleteAccountDto {
+  @IsString()
+  @MinLength(1, { message: 'Password is required' })
+  @MaxLength(72)
+  password!: string;
+
+  @IsString()
+  @Equals('DELETE', { message: "Confirmation must equal 'DELETE'" })
+  confirmation!: string;
 }

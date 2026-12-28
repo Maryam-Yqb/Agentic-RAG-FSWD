@@ -14,8 +14,15 @@ function formatUnitLong(c) {
   return ` · ${label} ${c.page}`;
 }
 
-export default function Citations({ citations }) {
-  const [selectedCitation, setSelectedCitation] = useState(null);
+export default function Citations({
+  citations,
+  selectedCitation: controlledSelected,
+  onSelectCitation,
+}) {
+  const [internalSelected, setInternalSelected] = useState(null);
+  const isControlled = onSelectCitation !== undefined;
+  const selectedCitation = isControlled ? controlledSelected : internalSelected;
+  const setSelectedCitation = isControlled ? onSelectCitation : setInternalSelected;
 
   if (!citations || citations.length === 0) return null;
 
