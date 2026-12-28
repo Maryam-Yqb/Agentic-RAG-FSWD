@@ -122,6 +122,19 @@ export const renameDocument = (id, filename) =>
 export const deleteDocument = (id) =>
   read(`/documents/${id}`, { method: "DELETE" }, "Failed to delete document");
 
+const zone = () => encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
+export const getProgress = () => read(`/progress?tz=${zone()}`, {}, "Failed to load your progress");
+export const getNotifications = () => read(`/notifications?tz=${zone()}`, {}, "Failed to load notifications");
+export const listExams = () => read("/planner/exams", {}, "Failed to load exams");
+export const getExam = (id) => read(`/planner/exams/${id}`, {}, "Failed to load the plan");
+export const createExam = (exam) =>
+  read("/planner/exams", json("POST", { ...exam, tz: decodeURIComponent(zone()) }), "Failed to add the exam");
+export const replanExam = (id) =>
+  read(`/planner/exams/${id}/replan`, json("POST", { tz: decodeURIComponent(zone()) }), "Failed to re-plan");
+export const deleteExam = (id) => read(`/planner/exams/${id}`, { method: "DELETE" }, "Failed to delete the exam");
+export const setTaskDone = (id, done) =>
+  read(`/planner/tasks/${id}`, json("PATCH", { done }), "Failed to save the task");
+
 export const listFlashcards = (courseId) =>
   read(`/study/flashcards${courseId ? `?course_id=${courseId}` : ""}`, {}, "Failed to load flashcards");
 export const generateFlashcards = (document_id, count) =>

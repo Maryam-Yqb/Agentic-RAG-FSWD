@@ -113,6 +113,10 @@ npx newman@6 run postman/StudyChat.postman_collection.json --working-dir .
 - **Study guides**: key terms, main ideas and likely exam questions for a document.
 - **Tutor mode**: a toggle above the chat. You get a hint and a question first, then feedback and the full cited answer.
 
+- **Exam planner**: add an exam date and a course, and its documents are spread over the days left, with the last day kept for revision.
+- **Progress**: study streak, the last 14 days, quiz scores and documents you recall below 70%.
+- **Notifications**: due flashcards, plan tasks and exams within a week. They are in-app only.
+
 ## How a question is answered
 
 1. **Rewrite** the message into a standalone question using the chat history.
@@ -142,6 +146,8 @@ All routes are under `/api`. Everything except signup, login and health needs
 | `POST /chat/stream` | Ask a question (server-sent events) |
 | `GET, POST /study/flashcards`, `POST /study/flashcards/generate`, `PATCH, DELETE /study/flashcards/:id`, `POST /study/flashcards/:id/review` | Flashcards with spaced repetition |
 | `POST /study/documents/:id/guide` | Study guide |
+| `GET, POST /planner/exams`, `GET, DELETE /planner/exams/:id`, `POST /planner/exams/:id/replan`, `PATCH /planner/tasks/:id` | Exam planner |
+| `GET /progress`, `GET /notifications` (`?tz=Asia/Karachi`) | Progress dashboard and reminders |
 | `POST, GET /study/quizzes`, `POST /study/quizzes/:id/submit`, `POST /study/documents/:id/summary`, `GET, POST, DELETE /study/bookmarks` | Study tools (quizzes, summaries, bookmarks) |
 | `GET, POST /admin/users`, `PATCH /admin/users/:id/role`, `PATCH /admin/users/:id/block`, `DELETE /admin/users/:id`, `GET /admin/stats`, `GET /admin/feedback`, `GET /admin/audit-logs` | Admin only |
 

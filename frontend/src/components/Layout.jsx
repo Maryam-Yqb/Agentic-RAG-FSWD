@@ -15,6 +15,9 @@ import {
   EditIcon,
   LayersIcon,
   SparklesIcon,
+  CheckCircleIcon,
+  HistoryIcon,
+  BellIcon,
   LogoutIcon,
   MenuIcon,
   MoreHorizontalIcon,
@@ -27,6 +30,7 @@ import {
   UserIcon,
   UsersIcon,
 } from "./Icons.jsx";
+import { useNotifications } from "../hooks/useNotifications.js";
 import SearchChatsModal from "./SearchChatsModal.jsx";
 import { Badge, field } from "./ui.jsx";
 
@@ -37,6 +41,9 @@ const LINKS = [
   { to: "/courses", label: "Courses", icon: LayersIcon },
   { to: "/flashcards", label: "Flashcards", icon: SparklesIcon },
   { to: "/study", label: "Study Tools", icon: BookmarkIcon },
+  { to: "/planner", label: "Exam Planner", icon: CheckCircleIcon },
+  { to: "/progress", label: "Progress", icon: HistoryIcon },
+  { to: "/notifications", label: "Notifications", icon: BellIcon },
   { to: "/profile", label: "Profile", icon: UserIcon },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ];
@@ -63,6 +70,7 @@ export default function Layout() {
   const { username, profile, logout } = useAuth();
   const toast = useToast();
   const isAdmin = profile?.role === "admin";
+  const due = useNotifications().length;
   const roleLabel = isAdmin ? "Admin" : "User";
 
   const [collapsed, setCollapsed] = useState(false);
@@ -225,6 +233,11 @@ export default function Layout() {
           >
             <Icon size={18} className="shrink-0" />
             {!compact && <span className="truncate">{label}</span>}
+            {to === "/notifications" && due > 0 && (
+              <span className="ml-auto rounded-full bg-indigo-600 px-1.5 text-xs font-semibold text-white">
+                <span className="sr-only">Due: </span>{due}
+              </span>
+            )}
           </NavLink>
         ))}
 
