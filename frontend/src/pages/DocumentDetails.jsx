@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import useAsync from "../hooks/useAsync.js";
@@ -15,6 +15,8 @@ import {
 } from "../components/ui.jsx";
 import { SparklesIcon } from "../components/Icons.jsx";
 import * as api from "../api/client.js";
+import Notes from "../components/Notes.jsx";
+import OriginalFile from "../components/OriginalFile.jsx";
 
 function docTypeLabel(mimeType) {
   if (mimeType === "application/pdf") return "PDF";
@@ -88,6 +90,24 @@ export default function DocumentDetails() {
   const targetUnit = Number(params.get("unit")) || null;
   const highlightText = location.state?.highlightText || "";
   const targetRef = useRef(null);
+  const notes = useAsync(() => api.listNotes(id), [id]);
+  const [selection, setSelection] = useState(null);
+
+  const pickSelection = (page) => {
+    const quote = window.getSelection()?.toString().trim().slice(0, 2000);
+    if (quote && quote.length >= 4) setSelection({ page, quote });
+  };
+
+  const noteAction = async (action) => {
+    try {
+      await action();
+      notes.reload();
+      return true;
+    } catch (e) {
+      toast(e.message, "error");
+      return false;
+    }
+  };
 
   useEffect(() => {
     if (data && targetUnit && targetRef.current) {
@@ -148,6 +168,22 @@ export default function DocumentDetails() {
         <span>Uploaded {new Date(data.created_at).toLocaleString()}</span>
       </div>
 
+      {data.source_url && (
+        <p className="break-all text-sm text-neutral-400">
+          Imported from <a href={data.source_url} target="_blank" rel="noreferrer noopener" className="text-indigo-400 underline">{data.source_url}</a>
+        </p>
+      )}
+      {data.has_file && <OriginalFile document={data} page={targetUnit} />}
+
+      <Notes
+        notes={notes.data || []}
+        unit={unit}
+        selection={selection}
+        onClearSelection={() => setSelection(null)}
+        onAdd={(note) => noteAction(() => api.createNote({ ...note, document_id: data.id }))}
+        onRemove={(noteId) => noteAction(() => api.deleteNote(noteId))}
+      />
+
       <h2 className="text-base font-semibold text-neutral-100">Extracted text</h2>
       <div className="space-y-3">
         {data.passages.map((p) => {
@@ -158,6 +194,8 @@ export default function DocumentDetails() {
             <article
               key={p.id}
               id={`unit-${p.page}`}
+              onMouseUp={() => pickSelection(p.page)}
+              onTouchEnd={() => pickSelection(p.page)}
               ref={attachRef ? targetRef : undefined}
               className={`${card} ${
                 isTarget ? "border-indigo-500/70 bg-indigo-950/15 ring-1 ring-indigo-500/30" : ""
@@ -167,7 +205,13 @@ export default function DocumentDetails() {
                 {unit} {p.page}
               </h3>
               <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-neutral-300">
-                {isTarget ? renderHighlighted(p.content, highlightText) : p.content}
+                {renderHighlighted(
+                  p.content,
+                  [
+                    isTarget ? highlightText : "",
+                    ...(notes.data || []).filter((n) => n.quote && n.page === p.page).map((n) => n.quote),
+                  ].filter(Boolean).join("\n\n---\n\n"),
+                )}
               </p>
             </article>
           );

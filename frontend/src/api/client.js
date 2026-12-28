@@ -108,13 +108,31 @@ export function listDocuments({ search = "", type = "" } = {}) {
 
 export const getDocument = (id) => read(`/documents/${id}`, {}, "Failed to load the document");
 
-export function uploadDocument(file, filename, shared = false) {
+function fileForm(file, filename, shared, language) {
   const body = new FormData();
   if (filename) body.append("filename", filename);
   if (shared) body.append("shared", "true");
+  if (language && language !== "eng") body.append("language", language);
   body.append("file", file);
-  return read("/documents", { method: "POST", body }, "Upload failed");
+  return body;
 }
+
+export const uploadDocument = (file, filename, shared = false, language) =>
+  read("/documents", { method: "POST", body: fileForm(file, filename, shared, language) }, "Upload failed");
+export const queueUpload = (file, shared = false, language) =>
+  read("/documents/jobs", { method: "POST", body: fileForm(file, "", shared, language) }, "Upload failed");
+export const listUploadJobs = () => read("/documents/jobs", {}, "Failed to load uploads");
+export const importUrl = (url) => read("/documents/import/url", json("POST", { url }), "Import failed");
+export const importText = (title, text) =>
+  read("/documents/import/text", json("POST", { title, text }), "Import failed");
+export async function getDocumentFile(id) {
+  const r = await authFetch(`/documents/${id}/file`);
+  if (!r.ok) await parseErrorOrThrow(r, "Could not load the file");
+  return r.blob();
+}
+export const listNotes = (documentId) => read(`/notes?document_id=${documentId}`, {}, "Failed to load notes");
+export const createNote = (note) => read("/notes", json("POST", note), "Failed to save the note");
+export const deleteNote = (id) => read(`/notes/${id}`, { method: "DELETE" }, "Failed to delete the note");
 
 export const renameDocument = (id, filename) =>
   read(`/documents/${id}`, json("PATCH", { filename }), "Failed to rename document");

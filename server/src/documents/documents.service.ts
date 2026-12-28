@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, ILike, Like, Repository } from 'typeorm';
 import { AuditActor, AuditService } from '../audit/audit.service';
@@ -11,10 +11,15 @@ import {
   DOCX_MIME,
   ExtractionService,
   MAX_PAGES,
+  OcrLanguage,
   PPTX_MIME,
 } from './extraction.service';
 
 const EMBED_BATCH_SIZE = 64;
+const MAX_STORED_BYTES = 20 * 1024 * 1024;
+const MAX_PENDING_JOBS = 10;
+
+type UploadOptions = { isShared?: boolean; language?: OcrLanguage; sourceUrl?: string };
 
 const toDocument = (d: Document) => ({
   id: d.id,
@@ -22,6 +27,7 @@ const toDocument = (d: Document) => ({
   mime_type: d.mimeType,
   page_count: d.pageCount,
   is_shared: d.isShared,
+  source_url: d.sourceUrl,
   unit_label: d.unitLabel,
   created_at: d.createdAt,
 });
@@ -31,6 +37,7 @@ export type DocumentTypeFilter = 'pdf' | 'image' | 'docx' | 'pptx' | 'txt';
 @Injectable()
 export class DocumentsService {
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly logger = new Logger(DocumentsService.name);
 
   constructor(
     @InjectRepository(Document) private readonly documents: Repository<Document>,
@@ -40,16 +47,86 @@ export class DocumentsService {
   ) {}
 
   /** OCR and embedding are memory-hungry, so uploads are processed one at a time. */
-  upload(user: AuthUser, filename: string, data: Buffer, options: { isShared?: boolean } = {}) {
-    const isShared = Boolean(options.isShared);
+  upload(user: AuthUser, filename: string, data: Buffer, options: UploadOptions = {}) {
+    this.assertMayShare(user, options.isShared);
+    return this.enqueue(() => this.ingestUpload(user, filename, data, options));
+  }
+
+  /** Accepts the file at once and reads it in the background. */
+  async queueUpload(user: AuthUser, filename: string, data: Buffer, options: UploadOptions = {}) {
+    this.assertMayShare(user, options.isShared);
+    const [{ pending }] = await this.documents.query(
+      `SELECT count(*)::int AS pending FROM upload_jobs WHERE user_id = $1 AND status IN ('queued', 'processing')`,
+      [user.id],
+    );
+    if (pending >= MAX_PENDING_JOBS) {
+      throw new BadRequestException(`Wait for your ${MAX_PENDING_JOBS} queued files to finish first`);
+    }
+    const [{ id }] = await this.documents.query(
+      `INSERT INTO upload_jobs (user_id, filename) VALUES ($1, $2) RETURNING id`,
+      [user.id, filename],
+    );
+    const set = (status: string, error: string | null, documentId: number | null) =>
+      this.documents.query(`UPDATE upload_jobs SET status = $1, error = $2, document_id = $3 WHERE id = $4`, [
+        status,
+        error,
+        documentId,
+        id,
+      ]);
+    void this.enqueue(async () => {
+      await set('processing', null, null);
+      const document = await this.ingestUpload(user, filename, data, options);
+      await set('done', null, document.id);
+    }).catch(async (error) => {
+      const message = error instanceof BadRequestException ? error.message : 'Something went wrong';
+      if (!(error instanceof BadRequestException)) this.logger.error(error);
+      await set('failed', message, null).catch((e) => this.logger.error(e));
+    });
+    return { id, filename, status: 'queued' };
+  }
+
+  listJobs(userId: number) {
+    return this.documents.query(
+      `SELECT id, filename, status, error, document_id, created_at
+       FROM upload_jobs WHERE user_id = $1 ORDER BY id DESC LIMIT 20`,
+      [userId],
+    );
+  }
+
+  /** Jobs live in memory, so a restart loses them; say so instead of leaving them waiting. */
+  async failInterruptedJobs() {
+    await this.documents.query(
+      `UPDATE upload_jobs SET status = 'failed', error = 'The server restarted. Upload the file again.'
+       WHERE status IN ('queued', 'processing')`,
+    );
+  }
+
+  async file(userId: number, id: number) {
+    const document = await this.getReadable(userId, id);
+    const [row] = await this.documents.query(`SELECT data FROM document_files WHERE document_id = $1`, [id]);
+    if (!row) throw new NotFoundException('The original file was not kept for this document');
+    return { filename: document.filename, mimeType: document.mimeType, data: row.data as Buffer };
+  }
+
+  private assertMayShare(user: AuthUser, isShared?: boolean) {
     if (isShared && user.role !== Role.Admin) {
       throw new ForbiddenException('Only admins can add shared documents');
     }
-    const result = this.queue.then(() =>
-      this.ingest(user, filename, data, { userId: user.id, isShared, maxPages: MAX_PAGES }),
-    );
+  }
+
+  private enqueue<T>(task: () => Promise<T>) {
+    const result = this.queue.then(task);
     this.queue = result.catch(() => {});
     return result;
+  }
+
+  private ingestUpload(user: AuthUser, filename: string, data: Buffer, options: UploadOptions) {
+    return this.ingest(user, filename, data, {
+      ...options,
+      userId: user.id,
+      isShared: Boolean(options.isShared),
+      maxPages: MAX_PAGES,
+    });
   }
 
   /** Used by `npm run ingest` for shared knowledge base files without page/size limits. */
@@ -67,14 +144,24 @@ export class DocumentsService {
     actor: AuditActor,
     filename: string,
     data: Buffer,
-    options: { userId: number | null; isShared: boolean; sourcePath?: string; maxPages: number },
+    options: {
+      userId: number | null;
+      isShared: boolean;
+      sourcePath?: string;
+      sourceUrl?: string;
+      language?: OcrLanguage;
+      maxPages: number;
+    },
   ) {
     const mimeType = await detectFileType(data, filename);
     if (!mimeType) {
       throw new BadRequestException('Only PDF, DOCX, PPTX, TXT, PNG and JPEG files are supported');
     }
 
-    const { units, unitLabel } = await this.extraction.extract(data, mimeType, { maxPages: options.maxPages });
+    const { units, unitLabel } = await this.extraction.extract(data, mimeType, {
+      maxPages: options.maxPages,
+      language: options.language,
+    });
     const chunks = units.flatMap((text, i) => chunkText(text).map((content) => ({ page: i + 1, content })));
     if (!chunks.length) throw new BadRequestException('No readable text found in this file');
 
@@ -91,6 +178,7 @@ export class DocumentsService {
           userId: options.userId,
           isShared: options.isShared,
           sourcePath: options.sourcePath ?? null,
+          sourceUrl: options.sourceUrl ?? null,
           unitLabel,
           filename,
           mimeType,
@@ -102,6 +190,9 @@ export class DocumentsService {
           `INSERT INTO chunks (document_id, page, content, embedding) VALUES ($1, $2, $3, $4::vector)`,
           [created.id, chunk.page, chunk.content, JSON.stringify(vectors[i])],
         );
+      }
+      if (data.length <= MAX_STORED_BYTES) {
+        await manager.query(`INSERT INTO document_files (document_id, data) VALUES ($1, $2)`, [created.id, data]);
       }
       await this.audit.record(manager, actor, {
         action: 'create',
@@ -138,7 +229,11 @@ export class DocumentsService {
   async details(userId: number, id: number) {
     const document = await this.getReadable(userId, id);
     const chunks = await this.documents.manager.find(Chunk, { where: { documentId: id }, order: { id: 'ASC' } });
-    return { ...toDocument(document), passages: chunks.map((c) => ({ id: c.id, page: c.page, content: c.content })) };
+    const [{ exists }] = await this.documents.query(
+      `SELECT EXISTS (SELECT 1 FROM document_files WHERE document_id = $1) AS exists`,
+      [id],
+    );
+    return { ...toDocument(document), has_file: exists, passages: chunks.map((c) => ({ id: c.id, page: c.page, content: c.content })) };
   }
 
   private async getReadable(userId: number, id: number) {

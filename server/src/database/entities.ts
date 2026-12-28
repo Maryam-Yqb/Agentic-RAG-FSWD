@@ -64,6 +64,9 @@ export class Document {
   @Column({ name: 'source_path', type: 'text', nullable: true })
   sourcePath!: string | null;
 
+  @Column({ name: 'source_url', type: 'text', nullable: true })
+  sourceUrl!: string | null;
+
   @Column({ name: 'unit_label', type: 'text', default: 'page' })
   unitLabel!: 'page' | 'slide' | 'section';
 

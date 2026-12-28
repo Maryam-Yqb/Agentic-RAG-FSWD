@@ -1,11 +1,15 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { XMLParser } from 'fast-xml-parser';
 import JSZip from 'jszip';
+import { copyFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createWorker, Worker } from 'tesseract.js';
 import { extractText, getDocumentProxy, renderPageAsImage } from 'unpdf';
 
 export const MAX_PAGES = 100;
+export const OCR_LANGUAGES = ['eng', 'urd', 'eng+urd'] as const;
+export type OcrLanguage = (typeof OCR_LANGUAGES)[number];
 /** A PDF page with less text than this is treated as a scan and OCR'd. */
 const MIN_TEXT_CHARS = 20;
 const MAX_RENDER_PIXELS = 2500;
@@ -90,7 +94,7 @@ export class ExtractionService {
   async extract(
     data: Buffer,
     type: FileType,
-    options: { maxPages?: number } = {},
+    options: { maxPages?: number; language?: OcrLanguage } = {},
   ): Promise<{ units: string[]; unitLabel: UnitLabel }> {
     const maxPages = options.maxPages ?? MAX_PAGES;
     const unitLabel = unitLabelFor(type);
@@ -98,7 +102,7 @@ export class ExtractionService {
     let worker: Worker | undefined;
     const ocr = async (image: Buffer) => {
       try {
-        worker ??= await this.createOcrWorker();
+        worker ??= await this.createOcrWorker(options.language ?? 'eng');
         return (await worker.recognize(image)).data.text.trim();
       } catch {
         return '';
@@ -370,10 +374,24 @@ export class ExtractionService {
     }
   }
 
-  private createOcrWorker() {
-    const dataDir = dirname(require.resolve('@tesseract.js-data/eng/package.json'));
-    return createWorker('eng', 1, {
-      langPath: join(dataDir, '4.0.0_best_int'),
+  private languageDir?: string;
+
+  /** Tesseract reads every language from one folder, so the data files are gathered into one. */
+  private trainedData() {
+    if (!this.languageDir) {
+      this.languageDir = mkdtempSync(join(tmpdir(), 'ocr-'));
+      for (const language of ['eng', 'urd']) {
+        const root = dirname(require.resolve(`@tesseract.js-data/${language}/package.json`));
+        const name = `${language}.traineddata.gz`;
+        copyFileSync(join(root, '4.0.0_best_int', name), join(this.languageDir, name));
+      }
+    }
+    return this.languageDir;
+  }
+
+  private createOcrWorker(language: OcrLanguage) {
+    return createWorker(language.split('+'), 1, {
+      langPath: this.trainedData(),
       cacheMethod: 'none',
       // without a handler, a bad image crashes the process instead of rejecting
       errorHandler: () => {},

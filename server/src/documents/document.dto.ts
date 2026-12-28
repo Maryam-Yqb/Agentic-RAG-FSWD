@@ -1,3 +1,4 @@
+import { OCR_LANGUAGES, OcrLanguage } from './extraction.service';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
@@ -25,6 +26,34 @@ export class UploadDocumentDto {
   @IsBoolean()
   @ApiPropertyOptional()
   shared?: boolean;
+
+  /** Language to read scans and pictures in. */
+  @ApiPropertyOptional({ enum: OCR_LANGUAGES })
+  @IsOptional()
+  @IsIn(OCR_LANGUAGES)
+  language?: OcrLanguage;
+}
+
+export class ImportUrlDto {
+  @ApiProperty()
+  @IsString()
+  @MaxLength(2000)
+  url!: string;
+}
+
+export class ImportTextDto {
+  @ApiProperty()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(190)
+  title!: string;
+
+  @ApiProperty()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(90000)
+  text!: string;
 }
 
 export class ListDocumentsDto {

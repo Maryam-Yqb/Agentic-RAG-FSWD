@@ -145,6 +145,10 @@ All routes are under `/api`. Everything except signup, login and health needs
 | `GET, POST /courses`, `GET, PATCH, DELETE /courses/:id`, `PUT /courses/:id/documents` | Courses (group documents; a chat in a course searches only those) |
 | `POST /chat/stream` | Ask a question (server-sent events) |
 | `GET, POST /study/flashcards`, `POST /study/flashcards/generate`, `PATCH, DELETE /study/flashcards/:id`, `POST /study/flashcards/:id/review` | Flashcards with spaced repetition |
+| `GET /documents/:id/file` | Original upload |
+| `GET, POST /documents/jobs` | Background uploads |
+| `POST /documents/import/url`, `POST /documents/import/text` | Import a web page or pasted text |
+| `GET, POST /notes`, `PATCH, DELETE /notes/:id` | Highlights and notes |
 | `POST /study/documents/:id/guide` | Study guide |
 | `GET, POST /planner/exams`, `GET, DELETE /planner/exams/:id`, `POST /planner/exams/:id/replan`, `PATCH /planner/tasks/:id` | Exam planner |
 | `GET /progress`, `GET /notifications` (`?tz=Asia/Karachi`) | Progress dashboard and reminders |
@@ -180,5 +184,8 @@ of memory.
 
 - Browser uploads: PDF, DOCX, PPTX, TXT, PNG and JPEG files, up to 20 MB and 100 PDF pages.
 - CLI `npm run ingest`: no page or file size limit.
-- OCR reads English only, and runs on images, PDF pages with almost no selectable text, and images embedded in DOCX/PPTX files.
-- Uploaded files are not stored, only their extracted text.
+- OCR reads English by default (Urdu optional), and runs on images, PDF pages with almost no selectable text, and images embedded in DOCX/PPTX files.
+- Uploaded files are kept in PostgreSQL (up to 20 MB each), so the database grows with them. Documents added before this have no original to show.
+- Web import reads public pages only, up to 5 MB; pages that build their text with JavaScript may come out empty.
+- There is no automatic YouTube import; paste the video's transcript instead.
+- Urdu can be chosen for scans and pictures. Search by meaning is tuned for English, so Urdu answers are weaker.
