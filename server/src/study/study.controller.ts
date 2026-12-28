@@ -1,15 +1,21 @@
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { RateLimit, RateLimitGuard } from '../common/rate-limit';
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
 import { UserId } from '../auth/auth-user';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreateBookmarkDto, CreateQuizDto, SubmitQuizDto } from './study.dto';
 import { StudyService } from './study.service';
 
+@ApiTags('Study tools')
+@ApiBearerAuth()
 @Controller('study')
 @UseGuards(JwtAuthGuard)
 export class StudyController {
   constructor(private readonly study: StudyService) {}
 
   @Post('quizzes')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('quiz', 10, 60)
   createQuiz(@UserId() userId: number, @Body() body: CreateQuizDto) {
     return this.study.createQuiz(userId, body.document_ids, body.count);
   }
@@ -30,6 +36,8 @@ export class StudyController {
   }
 
   @Post('documents/:id/summary')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('summary', 10, 60)
   summarize(@UserId() userId: number, @Param('id', ParseIntPipe) id: number) {
     return this.study.summarizeDocument(userId, id);
   }

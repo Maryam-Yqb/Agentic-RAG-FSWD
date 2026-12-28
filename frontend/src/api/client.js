@@ -122,6 +122,18 @@ export const renameDocument = (id, filename) =>
 export const deleteDocument = (id) =>
   read(`/documents/${id}`, { method: "DELETE" }, "Failed to delete document");
 
+export const listCourses = () => read("/courses", {}, "Failed to load courses");
+export const getCourse = (id) => read(`/courses/${id}`, {}, "Failed to load the course");
+export const createCourse = (name, color) =>
+  read("/courses", json("POST", { name, color }), "Failed to create the course");
+export const updateCourse = (id, changes) =>
+  read(`/courses/${id}`, json("PATCH", changes), "Failed to save the course");
+export const deleteCourse = (id) => read(`/courses/${id}`, { method: "DELETE" }, "Failed to delete the course");
+export const setCourseDocuments = (id, document_ids) =>
+  read(`/courses/${id}/documents`, json("PUT", { document_ids }), "Failed to save the documents");
+export const setConversationCourse = (id, course_id) =>
+  read(`/conversations/${id}`, json("PATCH", { course_id }), "Failed to move the chat");
+
 export const getProfile = () => read("/auth/me", {}, "Failed to load your profile");
 export const getProfileActivity = () => read("/auth/activity", {}, "Failed to load your activity");
 export const changeUsername = (username) =>
@@ -188,6 +200,7 @@ export async function streamChat(
   signal,
   documentIds = [],
   editMessageId = undefined,
+  courseId = undefined,
 ) {
   const r = await authFetch(`/chat/stream`, {
     method: "POST",
@@ -197,10 +210,11 @@ export async function streamChat(
       message,
       document_ids: documentIds?.length ? documentIds : undefined,
       edit_message_id: editMessageId || undefined,
+      course_id: courseId || undefined,
     }),
     signal,
   });
-  if (!r.ok || !r.body) throw new Error("Chat stream failed");
+  if (!r.ok || !r.body) await parseErrorOrThrow(r, "Chat stream failed");
 
   const reader = r.body.getReader();
   const decoder = new TextDecoder();

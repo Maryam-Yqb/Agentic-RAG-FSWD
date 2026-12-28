@@ -8,6 +8,7 @@ import { MessageFeedback1700000000004 } from './migrations/1700000000004-message
 import { SettingsAndSession1700000000005 } from './migrations/1700000000005-settings-and-session';
 import { AdminBlockUser1700000000006 } from './migrations/1700000000006-admin-block-user';
 import { StudyTools1700000000007 } from './migrations/1700000000007-study-tools';
+import { Courses1700000000008 } from './migrations/1700000000008-courses';
 
 export const databaseOptions = (): DataSourceOptions => ({
   type: 'postgres',
@@ -22,6 +23,7 @@ export const databaseOptions = (): DataSourceOptions => ({
     SettingsAndSession1700000000005,
     AdminBlockUser1700000000006,
     StudyTools1700000000007,
+    Courses1700000000008,
   ],
   // the schema only changes through migrations
   synchronize: false,

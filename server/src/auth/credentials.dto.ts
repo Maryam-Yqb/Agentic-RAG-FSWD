@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Equals, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_.-]{3,32}$/;
@@ -10,29 +11,34 @@ export class CredentialsDto {
   @IsString()
   @MinLength(1)
   @MaxLength(64)
+  @ApiProperty()
   username!: string;
 
   // bcrypt ignores everything past 72 bytes
   @IsString()
   @MinLength(1)
   @MaxLength(72)
+  @ApiProperty()
   password!: string;
 }
 
 // The frontend repeats these rules in src/validation.js.
 export class SignupDto {
   @Matches(USERNAME_PATTERN, { message: USERNAME_MSG })
+  @ApiProperty()
   username!: string;
 
   @IsString()
   @MinLength(8, { message: 'Password must be at least 8 characters' })
   @MaxLength(72, { message: 'Password must be at most 72 characters' })
   @Matches(PASSWORD_PATTERN, { message: PASSWORD_MSG })
+  @ApiProperty()
   password!: string;
 }
 
 export class ChangeUsernameDto {
   @Matches(USERNAME_PATTERN, { message: USERNAME_MSG })
+  @ApiProperty()
   username!: string;
 }
 
@@ -40,15 +46,18 @@ export class ChangePasswordDto {
   @IsString()
   @MinLength(1, { message: 'Current password is required' })
   @MaxLength(72)
+  @ApiProperty()
   current_password!: string;
 
   @IsString()
   @MinLength(8, { message: 'Password must be at least 8 characters' })
   @MaxLength(72, { message: 'Password must be at most 72 characters' })
   @Matches(PASSWORD_PATTERN, { message: PASSWORD_MSG })
+  @ApiProperty()
   new_password!: string;
 
   @IsString()
+  @ApiProperty()
   confirm_password!: string;
 }
 
@@ -56,9 +65,11 @@ export class DeleteAccountDto {
   @IsString()
   @MinLength(1, { message: 'Password is required' })
   @MaxLength(72)
+  @ApiProperty()
   password!: string;
 
   @IsString()
   @Equals('DELETE', { message: "Confirmation must equal 'DELETE'" })
+  @ApiProperty()
   confirmation!: string;
 }

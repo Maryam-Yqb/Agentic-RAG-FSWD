@@ -1,19 +1,27 @@
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { RateLimit, RateLimitGuard } from '../common/rate-limit';
 import { Body, Controller, Delete, Get, HttpCode, Patch, Post, UseGuards } from '@nestjs/common';
 import { AuthUser, CurrentUser } from './auth-user';
 import { AuthService } from './auth.service';
 import { ChangePasswordDto, ChangeUsernameDto, CredentialsDto, DeleteAccountDto, SignupDto } from './credentials.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
+@ApiTags('Auth')
+@ApiBearerAuth()
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Post('signup')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('signup', 60, 3600)
   signup(@Body() body: SignupDto) {
     return this.auth.signup(body);
   }
 
   @Post('login')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('login', 10, 60)
   @HttpCode(200)
   login(@Body() body: CredentialsDto) {
     return this.auth.login(body);

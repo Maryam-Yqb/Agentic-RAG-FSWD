@@ -126,6 +126,9 @@ export class Conversation {
   @Column({ type: 'boolean', default: false })
   pinned!: boolean;
 
+  @Column({ name: 'course_id', type: 'int', nullable: true })
+  courseId!: number | null;
+
   @createdAt()
   createdAt!: Date;
 
@@ -187,7 +190,7 @@ export class AuditLog {
   action!: AuditAction;
 
   @Column({ name: 'entity_type', type: 'text' })
-  entityType!: 'document' | 'user';
+  entityType!: 'document' | 'user' | 'course';
 
   @Column({ name: 'entity_id' })
   entityId!: number;

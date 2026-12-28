@@ -1,5 +1,6 @@
 import React, { useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
+import * as api from "../api/client.js";
 import ChatWindow from "../components/ChatWindow.jsx";
 import { useConversations } from "../context/ConversationsContext.jsx";
 
@@ -9,6 +10,7 @@ export default function ChatPage() {
   const activeId = Number(params.get("c")) || null;
   const initialQuestion = params.get("q") || "";
   const initialDocId = Number(params.get("doc")) || null;
+  const newCourseId = Number(params.get("course")) || null;
   const { conversations, reloadConversations } = useConversations();
   const activeConversation = conversations.find((c) => c.id === activeId);
 
@@ -30,6 +32,15 @@ export default function ChatPage() {
           conversationTitle={activeConversation?.title || "Conversation"}
           initialQuestion={initialQuestion}
           initialDocId={initialDocId}
+          courseId={activeId ? activeConversation?.course_id ?? null : newCourseId}
+          onCourseChange={async (courseId) => {
+            if (!activeId) {
+              setParams(courseId ? { course: String(courseId) } : {});
+              return;
+            }
+            await api.setConversationCourse(activeId, courseId);
+            await reloadConversations();
+          }}
           onInitialQuestionConsumed={clearInitialQuestion}
           onConversationCreated={(id) => {
             open(id);

@@ -1,5 +1,6 @@
 import { ArgumentsHost, Catch, HttpException, INestApplication, ValidationPipe } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,7 +26,20 @@ export function configureApp(app: INestApplication) {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
   app.useGlobalFilters(new DetailExceptionFilter(app.getHttpAdapter()));
   app.enableCors({ origin: 'http://localhost:5173' });
+  // behind the host's proxy the caller's address arrives in X-Forwarded-For
+  if (process.env.NODE_ENV === 'production') (app as NestExpressApplication).set('trust proxy', 1);
+  serveApiDocs(app);
   serveFrontend(app as NestExpressApplication);
+}
+
+/** Browsable API reference at /api/docs. */
+function serveApiDocs(app: INestApplication) {
+  const config = new DocumentBuilder()
+    .setTitle('Study Chat API')
+    .setDescription('Sign in with POST /api/auth/login, then press Authorize and paste the token.')
+    .addBearerAuth()
+    .build();
+  SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, config));
 }
 
 /** In the deployed image the built React app sits next to dist/; locally Vite serves it. */

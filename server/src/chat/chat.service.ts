@@ -35,10 +35,11 @@ export class ChatService {
     question: string,
     conversationId?: number | null,
     editMessageId?: number,
+    courseId?: number | null,
   ): Promise<PreparedTurn> {
     const id = conversationId
       ? (await this.conversations.getOwned(userId, conversationId)).id
-      : (await this.conversations.create(userId, question.slice(0, 40))).id;
+      : (await this.conversations.create(userId, question.slice(0, 40), courseId)).id;
 
     if (conversationId && editMessageId) {
       const target = await this.messages.findOneBy({ id: editMessageId, conversationId: id, role: 'user' });
@@ -79,8 +80,12 @@ export class ChatService {
     documentIds?: number[],
   ): Promise<{ content: string; citations: Citation[]; messageId: number | null; suggestions: string[] }> {
     const { question, history, conversationId } = turn;
-    const { route, passages } = await this.rag.run(userId, question, history, documentIds, (step) =>
-      send('status', { step }),
+    const { route, passages } = await this.rag.run(
+      userId,
+      question,
+      history,
+      await this.scope(conversationId, documentIds),
+      (step) => send('status', { step }),
     );
     if (signal.aborted) return { content: '', citations: [], messageId: null, suggestions: [] };
 
@@ -126,6 +131,24 @@ export class ChatService {
         : [];
 
     return { content: finalText, citations, messageId, suggestions };
+  }
+
+  /**
+   * The documents a question may search. An explicit selection wins; otherwise a
+   * chat in a course is limited to that course. undefined means everything readable.
+   */
+  private async scope(conversationId: number, selected?: number[]): Promise<number[] | undefined> {
+    if (selected?.length) return selected;
+    const rows: { document_id: number | null }[] = await this.messages.query(
+      `SELECT cd.document_id FROM conversations v
+       LEFT JOIN course_documents cd ON cd.course_id = v.course_id
+       WHERE v.id = $1 AND v.course_id IS NOT NULL`,
+      [conversationId],
+    );
+    if (!rows.length) return undefined;
+    const ids = rows.flatMap((r) => (r.document_id === null ? [] : [r.document_id]));
+    // an empty course must not fall back to searching every document
+    return ids.length ? ids : [-1];
   }
 
   private async generateSuggestions(question: string, answer: string): Promise<string[]> {

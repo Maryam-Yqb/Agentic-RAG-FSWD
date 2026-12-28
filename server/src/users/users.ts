@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiTags, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   BadRequestException,
   Body,
@@ -34,31 +35,37 @@ const isUniqueViolation = (e: unknown) =>
 
 export class RoleDto {
   @IsEnum(Role)
+  @ApiProperty()
   role!: Role;
 }
 
 export class BlockDto {
   @IsBoolean()
+  @ApiProperty()
   blocked!: boolean;
 }
 
 export class CreateUserDto {
   @Matches(USERNAME_PATTERN, { message: 'Username must be 3-32 letters, numbers, dots, dashes or underscores' })
+  @ApiProperty()
   username!: string;
 
   @IsString()
   @MinLength(8, { message: 'Password must be at least 8 characters' })
   @MaxLength(72, { message: 'Password must be at most 72 characters' })
   @Matches(PASSWORD_PATTERN, { message: 'Password must include a letter and a number' })
+  @ApiProperty()
   password!: string;
 
   @IsEnum(Role)
+  @ApiProperty()
   role!: Role;
 }
 
 export class AdminDeleteUserDto {
   @IsString()
   @MinLength(1, { message: 'Type the username to confirm' })
+  @ApiProperty()
   username!: string;
 }
 
@@ -80,6 +87,7 @@ export class PageDto {
 export class FeedbackPageDto extends PageDto {
   @IsOptional()
   @IsIn(['up', 'down'])
+  @ApiPropertyOptional()
   feedback?: 'up' | 'down';
 }
 
@@ -350,6 +358,8 @@ export class UsersService {
 }
 
 /** Everything under /admin needs the admin role. */
+@ApiTags('Admin')
+@ApiBearerAuth()
 @Controller('admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.Admin)

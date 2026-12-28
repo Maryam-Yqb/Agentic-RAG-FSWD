@@ -121,6 +121,8 @@ npx newman@6 run postman/StudyChat.postman_collection.json --working-dir .
 
 ## API
 
+With the server running, `/api/docs` is a browsable reference where you can try each request.
+
 All routes are under `/api`. Everything except signup, login and health needs
 `Authorization: Bearer <token>`.
 
@@ -130,9 +132,21 @@ All routes are under `/api`. Everything except signup, login and health needs
 | `GET, POST /documents`, `GET, PATCH, DELETE /documents/:id` | Documents (`?search=`, `?type=pdf\|docx\|pptx\|txt\|image`, `shared=true` for Admin) |
 | `GET, POST /conversations`, `PATCH, DELETE /conversations/:id` | Chats |
 | `GET /conversations/:id/messages` | Chat history |
+| `GET, POST /courses`, `GET, PATCH, DELETE /courses/:id`, `PUT /courses/:id/documents` | Courses (group documents; a chat in a course searches only those) |
 | `POST /chat/stream` | Ask a question (server-sent events) |
 | `POST, GET /study/quizzes`, `POST /study/quizzes/:id/submit`, `POST /study/documents/:id/summary`, `GET, POST, DELETE /study/bookmarks` | Study tools (quizzes, summaries, bookmarks) |
 | `GET, POST /admin/users`, `PATCH /admin/users/:id/role`, `PATCH /admin/users/:id/block`, `DELETE /admin/users/:id`, `GET /admin/stats`, `GET /admin/feedback`, `GET /admin/audit-logs` | Admin only |
+
+## Request limits
+
+Held in memory per server. Set the variable to change a limit, or to `0` to switch it off.
+
+| Action | Default | Variable |
+|--------|---------|----------|
+| Sign in (per address and username) | 10 a minute | `RATE_LIMIT_LOGIN` |
+| Sign up (per address) | 60 an hour | `RATE_LIMIT_SIGNUP` |
+| Chat questions (per user) | 30 a minute | `RATE_LIMIT_CHAT` |
+| Quiz generation / summaries (per user) | 10 a minute each | `RATE_LIMIT_QUIZ`, `RATE_LIMIT_SUMMARY` |
 
 ## Deploy
 

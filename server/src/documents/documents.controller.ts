@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import {
   BadRequestException,
   Body,
@@ -21,12 +22,22 @@ import { DocumentsService } from './documents.service';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
+@ApiTags('Documents')
+@ApiBearerAuth()
 @Controller('documents')
 @UseGuards(JwtAuthGuard)
 export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}
 
   @Post()
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' }, filename: { type: 'string' }, shared: { type: 'boolean' } },
+    },
+  })
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 2 } }))
   upload(
     @CurrentUser() user: AuthUser,

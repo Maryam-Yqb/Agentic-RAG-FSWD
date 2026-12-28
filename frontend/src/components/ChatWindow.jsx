@@ -53,6 +53,8 @@ export default function ChatWindow({
   conversationTitle = "Conversation",
   initialQuestion = "",
   initialDocId = null,
+  courseId = null,
+  onCourseChange,
   onInitialQuestionConsumed,
   onConversationCreated,
 }) {
@@ -62,6 +64,7 @@ export default function ChatWindow({
   const [streaming, setStreaming] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
   const [documents, setDocuments] = useState([]);
+  const [courses, setCourses] = useState([]);
   const [selectedDocIds, setSelectedDocIds] = useState(() =>
     initialDocId ? [initialDocId] : []
   );
@@ -80,6 +83,18 @@ export default function ChatWindow({
       .then((docs) => setDocuments(Array.isArray(docs) ? docs : []))
       .catch(() => setDocuments([]));
   }, []);
+
+  useEffect(() => {
+    api.listCourses().then(setCourses).catch(() => setCourses([]));
+  }, []);
+
+  const changeCourse = async (value) => {
+    try {
+      await onCourseChange(value ? Number(value) : null);
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  };
 
   // Pre-select document from ?doc=<id> URL param
   useEffect(() => {
@@ -167,7 +182,8 @@ export default function ChatWindow({
         },
         controller.signal,
         selectedDocIds,
-        editMessageId
+        editMessageId,
+        conversationId ? undefined : courseId
       );
     } catch (e) {
       if (e.name === "AbortError") {
@@ -389,6 +405,22 @@ export default function ChatWindow({
             </div>
           )}
         </div>
+
+        {courses.length > 0 && (
+          <select
+            value={courseId ?? ""}
+            onChange={(e) => changeCourse(e.target.value)}
+            disabled={streaming}
+            aria-label="Course for this chat"
+            title="Answers come only from this course's documents"
+            className="mr-auto max-w-[12rem] rounded-full border border-neutral-800 bg-neutral-900 px-3 py-1 text-xs font-medium text-neutral-300 outline-none focus:border-indigo-500"
+          >
+            <option value="">No course</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        )}
 
         {messages.length > 0 && (
           <button

@@ -7,6 +7,7 @@ const toConversation = (c: Conversation) => ({
   id: c.id,
   title: c.title,
   pinned: c.pinned,
+  course_id: c.courseId,
   created_at: c.createdAt,
 });
 
@@ -45,8 +46,18 @@ export class ConversationsService {
     return rows.map(toConversation);
   }
 
-  async create(userId: number, title = 'New Chat') {
-    return toConversation(await this.conversations.save(this.conversations.create({ userId, title })));
+  async create(userId: number, title = 'New Chat', courseId?: number | null) {
+    if (courseId) await this.assertOwnCourse(userId, courseId);
+    const row = this.conversations.create({ userId, title, courseId: courseId ?? null });
+    return toConversation(await this.conversations.save(row));
+  }
+
+  private async assertOwnCourse(userId: number, courseId: number) {
+    const rows = await this.conversations.query('SELECT 1 FROM courses WHERE id = $1 AND user_id = $2', [
+      courseId,
+      userId,
+    ]);
+    if (!rows.length) throw new NotFoundException('Course not found');
   }
 
   /** Every per-conversation read or write goes through this ownership check. */
@@ -57,10 +68,14 @@ export class ConversationsService {
     return conversation;
   }
 
-  async update(userId: number, id: number, changes: { title?: string; pinned?: boolean }) {
+  async update(userId: number, id: number, changes: { title?: string; pinned?: boolean; course_id?: number | null }) {
     const conversation = await this.getOwned(userId, id);
     if (changes.title !== undefined) conversation.title = changes.title;
     if (changes.pinned !== undefined) conversation.pinned = changes.pinned;
+    if (changes.course_id !== undefined) {
+      if (changes.course_id !== null) await this.assertOwnCourse(userId, changes.course_id);
+      conversation.courseId = changes.course_id;
+    }
     return toConversation(await this.conversations.save(conversation));
   }
 

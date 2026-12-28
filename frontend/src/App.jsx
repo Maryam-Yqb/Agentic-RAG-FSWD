@@ -7,6 +7,8 @@ import Documents from "./pages/Documents.jsx";
 import DocumentForm from "./pages/DocumentForm.jsx";
 import DocumentDetails from "./pages/DocumentDetails.jsx";
 import ChatPage from "./pages/ChatPage.jsx";
+import Courses from "./pages/Courses.jsx";
+import CourseDetails from "./pages/CourseDetails.jsx";
 import Profile from "./pages/Profile.jsx";
 import Settings from "./pages/Settings.jsx";
 import StudyTools from "./pages/StudyTools.jsx";
@@ -44,6 +46,8 @@ export default function App() {
           <Route path="/documents/new" element={<DocumentForm key="new" />} />
           <Route path="/documents/:id" element={<DocumentDetails />} />
           <Route path="/documents/:id/edit" element={<DocumentForm key="edit" />} />
+          <Route path="/courses" element={<Courses />} />
+          <Route path="/courses/:id" element={<CourseDetails />} />
           <Route path="/chat" element={<ChatPage />} />
           <Route path="/study" element={<StudyTools />} />
           <Route path="/profile" element={<Profile />} />

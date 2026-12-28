@@ -1,3 +1,5 @@
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { RateLimit, RateLimitGuard } from '../common/rate-limit';
 import { Body, Controller, Logger, Post, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { UserId } from '../auth/auth-user';
@@ -5,6 +7,8 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ChatDto } from './chat.dto';
 import { ChatService } from './chat.service';
 
+@ApiTags('Chat')
+@ApiBearerAuth()
 @Controller('chat')
 @UseGuards(JwtAuthGuard)
 export class ChatController {
@@ -14,9 +18,11 @@ export class ChatController {
 
   /** Server-sent events: "status", "token" and a final "done". */
   @Post('stream')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('chat', 30, 60)
   async stream(@UserId() userId: number, @Body() body: ChatDto, @Res() res: Response) {
     // runs before any header is sent, so a bad conversation id is a normal 404
-    const turn = await this.chat.start(userId, body.message, body.conversation_id, body.edit_message_id);
+    const turn = await this.chat.start(userId, body.message, body.conversation_id, body.edit_message_id, body.course_id);
 
     const abort = new AbortController();
     res.on('close', () => abort.abort());
