@@ -11,6 +11,8 @@ const { createCanvas } = require('@napi-rs/canvas');
 const { AppModule } = require('../dist/app.module');
 const { configureApp } = require('../dist/setup');
 const { LlmService } = require('../dist/chat/llm.service');
+const { buildCitations } = require('../dist/chat/citations');
+const { isPureSmallTalk } = require('../dist/chat/rag.service');
 const { DataSource } = require('typeorm');
 
 const names = [`chat_a_${Date.now()}`, `chat_b_${Date.now()}`];
@@ -76,6 +78,10 @@ before(async () => {
   llm.stream = async function* (messages) {
     finalMessages = messages;
     if (script.fail) throw new Error('secret upstream detail');
+    if (script.answer !== undefined) {
+      yield script.answer;
+      return;
+    }
     yield 'Voltage follows ';
     yield 'Ohm law [Source 1].';
   };
@@ -138,11 +144,83 @@ test('retries three times, then says it found nothing', async () => {
   assert.equal(prompts.filter((p) => p.startsWith('You judge')).length, 4);
 });
 
-test('answers small talk without searching', async () => {
+test('answers small talk without searching and avoids repeating previous closing lines', async () => {
   script.search = false;
-  const reply = await ask(owner, 'hello');
-  assert.deepEqual(reply.citations, []);
+  const first = await ask(owner, 'Hey, how is it going?');
+  assert.deepEqual(first.citations, []);
   assert.ok(!prompts.some((p) => p.startsWith('You judge')));
+  assert.equal(finalMessages[0].role, 'system');
+  assert.match(finalMessages[0].content, /Reply directly and naturally/);
+  assert.match(finalMessages[0].content, /skip adding a follow-up question/);
+
+  const second = await ask(owner, 'Just taking a quick break before studying', first.conversation_id);
+  assert.deepEqual(second.citations, []);
+  assert.match(finalMessages[0].content, /Never repeat or closely paraphrase your previous closing line/);
+  assert.match(finalMessages[0].content, /Ohm law \[Source 1\]\./);
+  assert.equal(finalMessages.at(-1).content, 'Just taking a quick break before studying');
+});
+
+test('answers "How are you?" and "What\'s up?" directly without searching, while still searching real questions', async () => {
+  assert.equal(isPureSmallTalk('How are you?'), true);
+  assert.equal(isPureSmallTalk("What's up?"), true);
+  assert.equal(isPureSmallTalk('What is the secret code?'), false);
+
+  script.search = false;
+  for (const msg of ['How are you?', "What's up?"]) {
+    prompts = [];
+    const reply = await ask(owner, msg);
+    assert.deepEqual(reply.citations, []);
+    assert.ok(!prompts.some((p) => p.startsWith('You judge')), `expected no grading/search for "${msg}"`);
+    assert.ok(!reply.statuses.includes('retrieving'), `expected no retrieving for "${msg}"`);
+  }
+
+  // Even if the router suggests skipping RAG, the guard forces search for real questions
+  prompts = [];
+  const realQuestion = await ask(owner, 'What relates voltage and current?');
+  assert.ok(realQuestion.statuses.includes('retrieving'));
+  assert.ok(realQuestion.citations.length >= 1);
+});
+
+test('merges citations of the same document and section while keeping all cited excerpts', async () => {
+  const chunkA = 'Alpha chunk in section one about Ohm law and voltage.';
+  const chunkB = 'Beta chunk in section one about resistance and current.';
+  const passages = [
+    {
+      document_id: 42,
+      filename: 'notes.txt',
+      page: 1,
+      unit_label: 'section',
+      mime_type: 'text/plain',
+      content: chunkA,
+      similarity: 0.9,
+    },
+    {
+      document_id: 42,
+      filename: 'notes.txt',
+      page: 1,
+      unit_label: 'section',
+      mime_type: 'text/plain',
+      content: chunkB,
+      similarity: 0.85,
+    },
+  ];
+
+  const merged = buildCitations(passages, 'First [Source 1] and second [Source 2].');
+  assert.equal(merged.text, 'First [Source 1] and second [Source 1].');
+  assert.equal(merged.citations.length, 1);
+  assert.equal(merged.citations[0].document_id, 42);
+  assert.equal(merged.citations[0].page, 1);
+  assert.equal(merged.citations[0].unit, 'section');
+  assert.ok(merged.citations[0].text.includes(chunkA));
+  assert.ok(merged.citations[0].text.includes(chunkB));
+});
+
+test('every grounded found answer cites its sources even without inline markers', async () => {
+  script.answer = 'Voltage is equal to current multiplied by resistance.';
+  const reply = await ask(owner, 'What relates voltage and current?', null, [physicsDocId]);
+  assert.equal(reply.text, 'Voltage is equal to current multiplied by resistance.');
+  assert.ok(reply.citations.length >= 1);
+  assert.equal(reply.citations[0].source, 'physics.png');
 });
 
 test('reports a model failure without leaking details', async () => {

@@ -11,5 +11,6 @@ import { RetrievalService } from './retrieval.service';
   imports: [ConversationsModule, DocumentsModule],
   controllers: [ChatController],
   providers: [ChatService, RagService, RetrievalService, LlmService],
+  exports: [LlmService],
 })
 export class ChatModule {}

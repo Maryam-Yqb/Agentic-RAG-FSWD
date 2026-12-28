@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useConversations } from "../context/ConversationsContext.jsx";
 import useAsync from "../hooks/useAsync.js";
 import {
   button,
@@ -23,14 +24,13 @@ import {
 } from "../components/Icons.jsx";
 import * as api from "../api/client.js";
 
-const load = () => Promise.all([api.listDocuments(), api.listConversations()]);
-
 export default function Dashboard() {
   const { username } = useAuth();
+  const { conversations } = useConversations();
   const navigate = useNavigate();
   const [question, setQuestion] = useState("");
-  const { data, loading, error, reload } = useAsync(load);
-  const [documents, conversations] = data ?? [[], []];
+  const { data, loading, error, reload } = useAsync(api.listDocuments);
+  const documents = data ?? [];
 
   const totalPages = documents.reduce((sum, d) => sum + d.page_count, 0);
 

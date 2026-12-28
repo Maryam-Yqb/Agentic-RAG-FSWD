@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
@@ -48,6 +48,9 @@ export class AuthService {
       .getOne();
     if (!user || !(await bcrypt.compare(password, user.hashedPassword))) {
       throw new UnauthorizedException('Invalid username or password');
+    }
+    if (user.isBlocked) {
+      throw new ForbiddenException('Your account has been blocked');
     }
     return this.token(user);
   }
@@ -154,6 +157,116 @@ export class AuthService {
     });
 
     return { ok: true };
+  }
+
+  async getActivity(userId: number) {
+    const manager = this.users.manager;
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const start = new Date(today);
+    start.setUTCDate(start.getUTCDate() - 6);
+
+    const [docCountRows, chatCountRows, msgCountRows, docDailyRows, msgDailyRows, recentDocs, recentChats, recentLogs] =
+      await Promise.all([
+        manager.query<{ count: number }[]>('SELECT COUNT(*)::int AS count FROM documents WHERE user_id = $1', [userId]),
+        manager.query<{ count: number }[]>('SELECT COUNT(*)::int AS count FROM conversations WHERE user_id = $1', [
+          userId,
+        ]),
+        manager.query<{ count: number }[]>(
+          `SELECT COUNT(*)::int AS count
+           FROM messages m
+           JOIN conversations c ON c.id = m.conversation_id
+           WHERE c.user_id = $1 AND m.role = 'user'`,
+          [userId],
+        ),
+        manager.query<{ day: string; count: number }[]>(
+          `SELECT TO_CHAR(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, COUNT(*)::int AS count
+           FROM documents
+           WHERE user_id = $1 AND created_at >= $2
+           GROUP BY day`,
+          [userId, start.toISOString()],
+        ),
+        manager.query<{ day: string; count: number }[]>(
+          `SELECT TO_CHAR(m.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, COUNT(*)::int AS count
+           FROM messages m
+           JOIN conversations c ON c.id = m.conversation_id
+           WHERE c.user_id = $1 AND m.role = 'user' AND m.created_at >= $2
+           GROUP BY day`,
+          [userId, start.toISOString()],
+        ),
+        manager.query<{ id: number; filename: string; is_shared: boolean; created_at: Date }[]>(
+          `SELECT id, filename, is_shared, created_at
+           FROM documents
+           WHERE user_id = $1
+           ORDER BY created_at DESC
+           LIMIT 5`,
+          [userId],
+        ),
+        manager.query<{ id: number; title: string; created_at: Date }[]>(
+          `SELECT id, title, created_at
+           FROM conversations
+           WHERE user_id = $1
+           ORDER BY created_at DESC
+           LIMIT 5`,
+          [userId],
+        ),
+        manager.query<{ id: number; action: string; entity_type: string; details: string; created_at: Date }[]>(
+          `SELECT id, action, entity_type, details, created_at
+           FROM audit_logs
+           WHERE actor_id = $1
+           ORDER BY created_at DESC
+           LIMIT 5`,
+          [userId],
+        ),
+      ]);
+
+    const docByDay = new Map(docDailyRows.map((r) => [r.day, r.count]));
+    const msgByDay = new Map(msgDailyRows.map((r) => [r.day, r.count]));
+    const daily = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(start);
+      d.setUTCDate(start.getUTCDate() + i);
+      const date = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+      const documents = docByDay.get(date) ?? 0;
+      const messages = msgByDay.get(date) ?? 0;
+      return { date, label, documents, messages, total: documents + messages };
+    });
+
+    const recent = [
+      ...recentDocs.map((d) => ({
+        id: `doc-${d.id}`,
+        kind: 'document' as const,
+        title: d.filename,
+        detail: d.is_shared ? 'Uploaded shared document' : 'Uploaded document',
+        created_at: d.created_at,
+      })),
+      ...recentChats.map((c) => ({
+        id: `chat-${c.id}`,
+        kind: 'chat' as const,
+        title: c.title,
+        detail: 'Started conversation',
+        created_at: c.created_at,
+      })),
+      ...recentLogs.map((l) => ({
+        id: `audit-${l.id}`,
+        kind: 'audit' as const,
+        title: `${l.action} ${l.entity_type}`,
+        detail: l.details,
+        created_at: l.created_at,
+      })),
+    ]
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 10);
+
+    return {
+      stats: {
+        documents: docCountRows[0]?.count ?? 0,
+        chats: chatCountRows[0]?.count ?? 0,
+        messages: msgCountRows[0]?.count ?? 0,
+      },
+      daily,
+      recent,
+    };
   }
 
   private async token(user: Pick<User, 'id' | 'username' | 'role' | 'tokenVersion'>) {

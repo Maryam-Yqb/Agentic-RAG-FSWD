@@ -6,6 +6,8 @@ import { SharedKnowledgeBase1700000000002 } from './migrations/1700000000002-sha
 import { PinnedConversations1700000000003 } from './migrations/1700000000003-pinned-conversations';
 import { MessageFeedback1700000000004 } from './migrations/1700000000004-message-feedback';
 import { SettingsAndSession1700000000005 } from './migrations/1700000000005-settings-and-session';
+import { AdminBlockUser1700000000006 } from './migrations/1700000000006-admin-block-user';
+import { StudyTools1700000000007 } from './migrations/1700000000007-study-tools';
 
 export const databaseOptions = (): DataSourceOptions => ({
   type: 'postgres',
@@ -18,6 +20,8 @@ export const databaseOptions = (): DataSourceOptions => ({
     PinnedConversations1700000000003,
     MessageFeedback1700000000004,
     SettingsAndSession1700000000005,
+    AdminBlockUser1700000000006,
+    StudyTools1700000000007,
   ],
   // the schema only changes through migrations
   synchronize: false,

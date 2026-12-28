@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import * as api from "../api/client.js";
+import { useConversations } from "../context/ConversationsContext.jsx";
 import { ChatIcon, CloseIcon, PinIcon, SearchIcon } from "./Icons.jsx";
 import { Loading } from "./ui.jsx";
 
@@ -13,20 +13,13 @@ function formatDate(iso) {
 /** Gemini-style popup for searching recent chats with dates and live filtering. */
 export default function SearchChatsModal({ open, onClose }) {
   const [query, setQuery] = useState("");
-  const [chats, setChats] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const { conversations: chats, loading } = useConversations();
+  const error = "";
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!open) return;
     setQuery("");
-    setLoading(true);
-    setError("");
-    api.listConversations()
-      .then((rows) => setChats(rows))
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
   }, [open]);
 
   useEffect(() => {

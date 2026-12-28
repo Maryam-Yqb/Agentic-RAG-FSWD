@@ -25,6 +25,12 @@ export class AuthController {
     return { id, username, role, created_at: createdAt };
   }
 
+  @Get('activity')
+  @UseGuards(JwtAuthGuard)
+  activity(@CurrentUser() actor: AuthUser) {
+    return this.auth.getActivity(actor.id);
+  }
+
   @Patch('username')
   @UseGuards(JwtAuthGuard)
   changeUsername(@CurrentUser() actor: AuthUser, @Body() body: ChangeUsernameDto) {

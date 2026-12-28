@@ -31,11 +31,13 @@ export class ChatController {
       }
     };
 
+    let content: string | undefined;
     let citations: object[] = [];
     let messageId: number | null = null;
     let suggestions: string[] = [];
     try {
       const result = await this.chat.answer(userId, turn, send, abort.signal, body.document_ids);
+      content = result.content;
       citations = result.citations;
       messageId = result.messageId;
       suggestions = result.suggestions;
@@ -50,6 +52,7 @@ export class ChatController {
       conversation_id: turn.conversationId,
       user_message_id: turn.userMessageId,
       message_id: messageId,
+      ...(content !== undefined && { content }),
       citations,
       suggestions,
     });

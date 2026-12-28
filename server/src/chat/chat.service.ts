@@ -77,12 +77,12 @@ export class ChatService {
     send: Send,
     signal: AbortSignal,
     documentIds?: number[],
-  ): Promise<{ citations: Citation[]; messageId: number | null; suggestions: string[] }> {
+  ): Promise<{ content: string; citations: Citation[]; messageId: number | null; suggestions: string[] }> {
     const { question, history, conversationId } = turn;
     const { route, passages } = await this.rag.run(userId, question, history, documentIds, (step) =>
       send('status', { step }),
     );
-    if (signal.aborted) return { citations: [], messageId: null, suggestions: [] };
+    if (signal.aborted) return { content: '', citations: [], messageId: null, suggestions: [] };
 
     let text = '';
     const emit = (token: string) => {
@@ -101,14 +101,16 @@ export class ChatService {
       for await (const token of this.llm.stream(messages, signal)) emit(token);
     }
 
-    const citations = route === 'grounded' ? buildCitations(passages, text) : [];
+    const built = route === 'grounded' ? buildCitations(passages, text) : { text, citations: [] };
+    const finalText = built.text;
+    const citations = built.citations;
     let messageId: number | null = null;
     try {
       const saved = await this.messages.save(
         this.messages.create({
           conversationId,
           role: 'assistant',
-          content: text,
+          content: finalText,
           citations: citations.length ? JSON.stringify(citations) : null,
         }),
       );
@@ -119,9 +121,11 @@ export class ChatService {
     }
 
     const suggestions =
-      route === 'grounded' && !signal.aborted ? await this.generateSuggestions(question, text) : [];
+      route === 'grounded' && citations.length > 0 && !signal.aborted
+        ? await this.generateSuggestions(question, finalText)
+        : [];
 
-    return { citations, messageId, suggestions };
+    return { content: finalText, citations, messageId, suggestions };
   }
 
   private async generateSuggestions(question: string, answer: string): Promise<string[]> {

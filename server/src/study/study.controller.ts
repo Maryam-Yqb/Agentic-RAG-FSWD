@@ -1,0 +1,51 @@
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
+import { UserId } from '../auth/auth-user';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CreateBookmarkDto, CreateQuizDto, SubmitQuizDto } from './study.dto';
+import { StudyService } from './study.service';
+
+@Controller('study')
+@UseGuards(JwtAuthGuard)
+export class StudyController {
+  constructor(private readonly study: StudyService) {}
+
+  @Post('quizzes')
+  createQuiz(@UserId() userId: number, @Body() body: CreateQuizDto) {
+    return this.study.createQuiz(userId, body.document_ids, body.count);
+  }
+
+  @Get('quizzes')
+  listQuizzes(@UserId() userId: number) {
+    return this.study.listQuizzes(userId);
+  }
+
+  @Get('quizzes/:id')
+  getQuiz(@UserId() userId: number, @Param('id', ParseIntPipe) id: number) {
+    return this.study.getQuiz(userId, id);
+  }
+
+  @Post('quizzes/:id/submit')
+  submitQuiz(@UserId() userId: number, @Param('id', ParseIntPipe) id: number, @Body() body: SubmitQuizDto) {
+    return this.study.submitQuiz(userId, id, body.answers);
+  }
+
+  @Post('documents/:id/summary')
+  summarize(@UserId() userId: number, @Param('id', ParseIntPipe) id: number) {
+    return this.study.summarizeDocument(userId, id);
+  }
+
+  @Post('bookmarks')
+  createBookmark(@UserId() userId: number, @Body() body: CreateBookmarkDto) {
+    return this.study.createBookmark(userId, body);
+  }
+
+  @Get('bookmarks')
+  listBookmarks(@UserId() userId: number) {
+    return this.study.listBookmarks(userId);
+  }
+
+  @Delete('bookmarks/:id')
+  deleteBookmark(@UserId() userId: number, @Param('id', ParseIntPipe) id: number) {
+    return this.study.deleteBookmark(userId, id);
+  }
+}

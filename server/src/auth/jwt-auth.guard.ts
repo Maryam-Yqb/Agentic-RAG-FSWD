@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -21,6 +21,7 @@ export class JwtAuthGuard implements CanActivate {
         // the role and tokenVersion are read from the database, so changes apply immediately
         const user = await this.users.findOneBy({ id: payload.sub });
         if (user && payload.ver === user.tokenVersion) {
+          if (user.isBlocked) throw new ForbiddenException('Your account has been blocked');
           request.user = { id: user.id, username: user.username, role: user.role, createdAt: user.createdAt } satisfies AuthUser;
           return true;
         }

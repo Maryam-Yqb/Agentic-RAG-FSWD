@@ -126,12 +126,13 @@ All routes are under `/api`. Everything except signup, login and health needs
 
 | Route | Purpose |
 |-------|---------|
-| `POST /auth/signup`, `POST /auth/login`, `GET /auth/me` | Accounts |
+| `POST /auth/signup`, `POST /auth/login`, `GET /auth/me`, `GET /auth/activity`, `PATCH /auth/username`, `PATCH /auth/password`, `DELETE /auth/account` | Accounts & profile activity |
 | `GET, POST /documents`, `GET, PATCH, DELETE /documents/:id` | Documents (`?search=`, `?type=pdf\|docx\|pptx\|txt\|image`, `shared=true` for Admin) |
 | `GET, POST /conversations`, `PATCH, DELETE /conversations/:id` | Chats |
 | `GET /conversations/:id/messages` | Chat history |
 | `POST /chat/stream` | Ask a question (server-sent events) |
-| `GET /admin/users`, `PATCH /admin/users/:id/role`, `GET /admin/audit-logs` | Admin only |
+| `POST, GET /study/quizzes`, `POST /study/quizzes/:id/submit`, `POST /study/documents/:id/summary`, `GET, POST, DELETE /study/bookmarks` | Study tools (quizzes, summaries, bookmarks) |
+| `GET, POST /admin/users`, `PATCH /admin/users/:id/role`, `PATCH /admin/users/:id/block`, `DELETE /admin/users/:id`, `GET /admin/stats`, `GET /admin/feedback`, `GET /admin/audit-logs` | Admin only |
 
 ## Deploy
 

@@ -29,29 +29,50 @@ function escapeRegExp(str) {
 }
 
 function renderHighlighted(content, highlightText) {
-  const needle = (highlightText || "").trim();
-  if (!needle) return content;
+  const raw = (highlightText || "").trim();
+  if (!raw) return content;
 
-  // Match full snippet or its leading phrase with flexible whitespace
-  const candidates = [needle, needle.slice(0, 80).trim()].filter((s) => s.length >= 4);
-  for (const cand of candidates) {
-    const pattern = new RegExp(`(${escapeRegExp(cand).replace(/\s+/g, "\\s+")})`, "i");
-    const match = pattern.exec(content);
-    if (match) {
-      const start = match.index;
-      const end = start + match[0].length;
-      return (
-        <>
-          {content.slice(0, start)}
-          <mark className="rounded bg-indigo-500/35 px-1 py-0.5 text-indigo-100 ring-1 ring-indigo-400/40">
-            {content.slice(start, end)}
-          </mark>
-          {content.slice(end)}
-        </>
-      );
+  const snippets = raw
+    .split(/\n\n---\n\n/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 4);
+  if (!snippets.length) return content;
+
+  const ranges = [];
+  for (const snippet of snippets) {
+    const candidates = [snippet, snippet.slice(0, 80).trim()].filter((s) => s.length >= 4);
+    for (const cand of candidates) {
+      const pattern = new RegExp(escapeRegExp(cand).replace(/\s+/g, "\\s+"), "i");
+      const match = pattern.exec(content);
+      if (match) {
+        ranges.push([match.index, match.index + match[0].length]);
+        break;
+      }
     }
   }
-  return content;
+  if (!ranges.length) return content;
+
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const r of ranges) {
+    const prev = merged.at(-1);
+    if (prev && r[0] <= prev[1]) prev[1] = Math.max(prev[1], r[1]);
+    else merged.push([...r]);
+  }
+
+  const parts = [];
+  let cursor = 0;
+  merged.forEach(([start, end], idx) => {
+    if (start > cursor) parts.push(content.slice(cursor, start));
+    parts.push(
+      <mark key={idx} className="rounded bg-indigo-500/35 px-1 py-0.5 text-indigo-100 ring-1 ring-indigo-400/40">
+        {content.slice(start, end)}
+      </mark>,
+    );
+    cursor = end;
+  });
+  if (cursor < content.length) parts.push(content.slice(cursor));
+  return parts;
 }
 
 export default function DocumentDetails() {

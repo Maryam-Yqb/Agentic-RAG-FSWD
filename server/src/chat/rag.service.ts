@@ -28,6 +28,23 @@ function parseJson(raw: string): Record<string, unknown> {
   }
 }
 
+const SMALL_TALK_PATTERNS = [
+  /^(hi+|hello+|hey+|heya|yo|sup|greetings)[!.,? ]*$/i,
+  /^(good\s+(morning|afternoon|evening|night|day))[!.,? ]*$/i,
+  /^(how\s+are\s+you(\s+doing)?|how(['’]s|\s+is)\s+it\s+going|what(['’]s|\s+is)\s+up|whats\s+up|how\s+do\s+you\s+do)[!.,? ]*$/i,
+  /^(hey|hi|hello)[,\s]+(how\s+are\s+you|how(['’]s|\s+is)\s+it\s+going|what(['’]s|\s+is)\s+up|whats\s+up)[!.,? ]*$/i,
+  /^(thanks?(\s+you)?(\s+so\s+much)?|ty|thx|appreciate\s+it)[!.,? ]*$/i,
+  /^(bye|goodbye|see\s+you(\s+later)?|cya|take\s+care)[!.,? ]*$/i,
+  /^(ok+|okay|cool|nice|great|awesome|got\s+it|sounds\s+good|sure|alright)[!.,? ]*$/i,
+  /^(just\s+)?taking\s+a\s+(quick\s+)?break\b.*$/i,
+];
+
+export function isPureSmallTalk(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return true;
+  return SMALL_TALK_PATTERNS.some((re) => re.test(trimmed));
+}
+
 /**
  * rewrite -> route -> retrieve -> grade, retrying with a better query until the
  * passages are sufficient or retries run out. The final answer is streamed
@@ -68,7 +85,9 @@ export class RagService {
       .addNode('decide', async (s) => {
         s.onStep?.('routing');
         const reply = parseJson(await this.llm.complete(routePrompt(s.query), { json: true }));
-        if (reply.requires_rag === false) return { route: 'direct' as const };
+        if (reply.requires_rag === false && (isPureSmallTalk(s.question) || isPureSmallTalk(s.query))) {
+          return { route: 'direct' as const };
+        }
         // nothing to search: don't spend retries on an empty library
         if (!(await this.retrieval.hasDocuments(s.userId, s.documentIds))) return { route: 'no_documents' as const };
         return {};
@@ -83,8 +102,20 @@ export class RagService {
           await this.llm.complete(gradePrompt(s.question, s.query, s.passages), { json: true }),
         );
         const sufficient =
-          typeof reply.sufficient === 'boolean' ? reply.sufficient : s.passages.length > 0;
-        if (sufficient) return { sufficient, route: 'grounded' as const };
+          s.passages.length > 0 && (typeof reply.sufficient === 'boolean' ? reply.sufficient : true);
+        if (sufficient) {
+          let filtered = s.passages;
+          if (Array.isArray(reply.relevant_indices)) {
+            const picked = reply.relevant_indices
+              .map((n) => Number(n))
+              .filter((n) => Number.isInteger(n) && n >= 1 && n <= s.passages.length);
+            const unique = [...new Set(picked)];
+            if (unique.length > 0) {
+              filtered = unique.map((idx) => s.passages[idx - 1]);
+            }
+          }
+          return { sufficient, passages: filtered, route: 'grounded' as const };
+        }
         if (s.retries >= this.maxRetries) return { sufficient, route: 'not_found' as const };
         return { sufficient, feedback: String(reply.feedback ?? '') };
       })

@@ -152,6 +152,7 @@ export default function ChatWindow({
               copy[lastIdx] = {
                 ...last,
                 id: data.message_id ?? data.id ?? last.id,
+                content: data.content ?? last.content,
                 citations: data.citations,
               };
               return copy;
@@ -190,6 +191,27 @@ export default function ChatWindow({
     } finally {
       setStreaming(false);
       setStatus(null);
+    }
+  };
+
+  const handleBookmark = async (index, message) => {
+    let question = "";
+    for (let j = index - 1; j >= 0; j -= 1) {
+      if (messages[j].role === "user") {
+        question = messages[j].content;
+        break;
+      }
+    }
+    try {
+      await api.createBookmark({
+        message_id: message.id || undefined,
+        question: question || "Saved answer",
+        answer: message.content,
+        citations: message.citations ? JSON.stringify(message.citations) : undefined,
+      });
+      toast("Answer bookmarked");
+    } catch (e) {
+      toast(e.message, "error");
     }
   };
 
@@ -424,6 +446,7 @@ export default function ChatWindow({
               citations={m.citations}
               feedback={m.feedback ?? null}
               onFeedback={handleFeedback}
+              onBookmark={m.role === "assistant" && m.content && !streaming ? () => handleBookmark(i, m) : undefined}
               isLatest={i === latestAssistantIdx && !streaming}
               onRegenerate={i === latestAssistantIdx && !streaming ? handleRegenerate : undefined}
               onEditPrompt={handleEditPrompt}

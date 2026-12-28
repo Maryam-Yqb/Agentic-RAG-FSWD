@@ -8,16 +8,21 @@ import DocumentForm from "./pages/DocumentForm.jsx";
 import DocumentDetails from "./pages/DocumentDetails.jsx";
 import ChatPage from "./pages/ChatPage.jsx";
 import Profile from "./pages/Profile.jsx";
+import Settings from "./pages/Settings.jsx";
+import StudyTools from "./pages/StudyTools.jsx";
+import AdminDashboard from "./pages/AdminDashboard.jsx";
+import AdminFeedback from "./pages/AdminFeedback.jsx";
 import AdminUsers from "./pages/AdminUsers.jsx";
 import ActivityLog from "./pages/ActivityLog.jsx";
 import { Loading } from "./components/ui.jsx";
 import Layout from "./components/Layout.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
+import { ConversationsProvider } from "./context/ConversationsContext.jsx";
 import { ToastProvider } from "./context/ToastContext.jsx";
 
 function Protected({ children }) {
   const { token } = useAuth();
-  return token ? children : <Navigate to="/login" />;
+  return token ? <ConversationsProvider>{children}</ConversationsProvider> : <Navigate to="/login" />;
 }
 
 /** Hides admin screens from others; the API checks the role again on every call. */
@@ -40,8 +45,12 @@ export default function App() {
           <Route path="/documents/:id" element={<DocumentDetails />} />
           <Route path="/documents/:id/edit" element={<DocumentForm key="edit" />} />
           <Route path="/chat" element={<ChatPage />} />
+          <Route path="/study" element={<StudyTools />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/admin/dashboard" element={<AdminOnly><AdminDashboard /></AdminOnly>} />
           <Route path="/admin/users" element={<AdminOnly><AdminUsers /></AdminOnly>} />
+          <Route path="/admin/feedback" element={<AdminOnly><AdminFeedback /></AdminOnly>} />
           <Route path="/admin/activity" element={<AdminOnly><ActivityLog /></AdminOnly>} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" />} />

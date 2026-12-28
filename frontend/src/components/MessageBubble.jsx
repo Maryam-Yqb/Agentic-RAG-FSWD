@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import Citations from "./Citations.jsx";
 import {
+  BookmarkIcon,
   CheckIcon,
   CopyIcon,
   DownloadIcon,
@@ -12,10 +13,14 @@ import {
 } from "./Icons.jsx";
 import { button, secondaryButton } from "./ui.jsx";
 
-/** Convert `[Source N]` references into markdown links targeting `#citation-N`. */
+/** Convert `[Source N]` / `【Source N】` references into markdown links targeting `#citation-N`. */
 function linkInlineCitations(text) {
   if (!text) return "";
-  return text.replace(/\[Source\s+(\d+)\]/gi, "[$1](#citation-$1)");
+  return text.replace(/(?:\[|【)\s*Source\s*([^\]】]+)(?:\]|】)/gi, (full, inside) => {
+    const nums = inside.match(/\d+/g);
+    if (!nums) return full;
+    return nums.map((n) => `[${n}](#citation-${n})`).join(" ");
+  });
 }
 
 const LANG_EXT = {
@@ -103,6 +108,7 @@ export default function MessageBubble({
   citations,
   feedback = null,
   onFeedback,
+  onBookmark,
   isLatest = false,
   onRegenerate,
   onEditPrompt,
@@ -287,6 +293,19 @@ export default function MessageBubble({
               >
                 <RefreshIcon size={13} />
                 <span>Regenerate</span>
+              </button>
+            )}
+
+            {onBookmark && (
+              <button
+                type="button"
+                onClick={onBookmark}
+                title="Bookmark answer"
+                aria-label="Bookmark answer"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-neutral-400 transition-colors hover:bg-neutral-800/70 hover:text-indigo-300"
+              >
+                <BookmarkIcon size={13} />
+                <span>Bookmark</span>
               </button>
             )}
           </div>

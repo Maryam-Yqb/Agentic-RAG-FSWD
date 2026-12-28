@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import * as api from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useConversations } from "../context/ConversationsContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import {
   AuditLogIcon,
+  BookmarkIcon,
   BrandIcon,
   ChatIcon,
   ChevronDownIcon,
@@ -19,6 +20,7 @@ import {
   PinIcon,
   SearchIcon,
   SettingsIcon,
+  ThumbsUpIcon,
   TrashIcon,
   UserIcon,
   UsersIcon,
@@ -30,6 +32,7 @@ const LINKS = [
   { to: "/dashboard", label: "Dashboard", icon: DashboardIcon },
   { to: "/chat", label: "Chat", icon: ChatIcon },
   { to: "/documents", label: "Documents", icon: DocumentIcon },
+  { to: "/study", label: "Study Tools", icon: BookmarkIcon },
   { to: "/profile", label: "Profile", icon: UserIcon },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ];
@@ -45,7 +48,9 @@ function getStoredSidebarWidth() {
 }
 
 const ADMIN_LINKS = [
+  { to: "/admin/dashboard", label: "Admin Dashboard", icon: DashboardIcon },
   { to: "/admin/users", label: "Users", icon: UsersIcon },
+  { to: "/admin/feedback", label: "Feedback", icon: ThumbsUpIcon },
   { to: "/admin/activity", label: "Audit Log", icon: AuditLogIcon },
 ];
 
@@ -62,7 +67,12 @@ export default function Layout() {
   const [recentOpen, setRecentOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [conversations, setConversations] = useState([]);
+  const {
+    conversations,
+    renameConversation,
+    pinConversation,
+    deleteConversation,
+  } = useConversations();
   const [editing, setEditing] = useState(null);
   const [menuId, setMenuId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
@@ -73,16 +83,6 @@ export default function Layout() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const activeChatId = pathname === "/chat" ? Number(searchParams.get("c")) || null : null;
-
-  const reloadConversations = useCallback(() => {
-    api.listConversations()
-      .then((rows) => setConversations(rows))
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    reloadConversations();
-  }, [reloadConversations]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -154,7 +154,6 @@ export default function Layout() {
     try {
       await action();
       toast(message);
-      reloadConversations();
       return true;
     } catch (e) {
       toast(e.message, "error");
@@ -166,7 +165,7 @@ export default function Layout() {
     e.preventDefault();
     const title = editing?.title?.trim();
     if (!title) return;
-    const ok = await runChatAction(() => api.renameConversation(editing.id, title), "Chat renamed");
+    const ok = await runChatAction(() => renameConversation(editing.id, title), "Chat renamed");
     if (ok) setEditing(null);
   };
 
@@ -346,7 +345,7 @@ export default function Layout() {
                               onClick={() => {
                                 setMenuId(null);
                                 runChatAction(
-                                  () => api.pinConversation(c.id, !c.pinned),
+                                  () => pinConversation(c.id, !c.pinned),
                                   c.pinned ? "Chat unpinned" : "Chat pinned",
                                 );
                               }}
@@ -364,7 +363,7 @@ export default function Layout() {
                                     setMenuId(null);
                                     setConfirmDeleteId(null);
                                     const ok = await runChatAction(
-                                      () => api.deleteConversation(c.id),
+                                      () => deleteConversation(c.id),
                                       "Chat deleted",
                                     );
                                     if (ok && c.id === activeChatId) navigate("/chat");
@@ -599,7 +598,7 @@ export default function Layout() {
 
       {/* Main content */}
       <main className="min-h-0 flex-1 overflow-hidden bg-neutral-950">
-        <Outlet context={{ conversations, reloadConversations }} />
+        <Outlet />
       </main>
 
       <SearchChatsModal open={searchOpen} onClose={() => setSearchOpen(false)} />

@@ -1,6 +1,7 @@
 import React, { useCallback } from "react";
-import { useOutletContext, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import ChatWindow from "../components/ChatWindow.jsx";
+import { useConversations } from "../context/ConversationsContext.jsx";
 
 export default function ChatPage() {
   // the open chat lives in the URL, so it can be linked to and survives a reload
@@ -8,9 +9,7 @@ export default function ChatPage() {
   const activeId = Number(params.get("c")) || null;
   const initialQuestion = params.get("q") || "";
   const initialDocId = Number(params.get("doc")) || null;
-  const outlet = useOutletContext() || {};
-  const conversations = outlet.conversations ?? [];
-  const reloadConversations = outlet.reloadConversations;
+  const { conversations, reloadConversations } = useConversations();
   const activeConversation = conversations.find((c) => c.id === activeId);
 
   const open = useCallback((id) => setParams(id ? { c: String(id) } : {}), [setParams]);

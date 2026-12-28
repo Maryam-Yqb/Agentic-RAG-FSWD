@@ -123,6 +123,7 @@ export const deleteDocument = (id) =>
   read(`/documents/${id}`, { method: "DELETE" }, "Failed to delete document");
 
 export const getProfile = () => read("/auth/me", {}, "Failed to load your profile");
+export const getProfileActivity = () => read("/auth/activity", {}, "Failed to load your activity");
 export const changeUsername = (username) =>
   read("/auth/username", json("PATCH", { username }), "Failed to change username");
 export const changePassword = (current_password, new_password, confirm_password) =>
@@ -137,8 +138,20 @@ export const exportChats = () => read("/conversations/export", {}, "Failed to ex
 export const deleteAllChats = () =>
   read("/conversations", { method: "DELETE" }, "Failed to delete all chats");
 export const listUsers = () => read("/admin/users", {}, "Failed to load users");
+export const createUser = (username, password, role) =>
+  read("/admin/users", json("POST", { username, password, role }), "Failed to create user");
 export const setUserRole = (id, role) =>
   read(`/admin/users/${id}/role`, json("PATCH", { role }), "Failed to change the role");
+export const setUserBlocked = (id, blocked) =>
+  read(`/admin/users/${id}/block`, json("PATCH", { blocked }), "Failed to update user status");
+export const deleteUser = (id, username) =>
+  read(`/admin/users/${id}`, json("DELETE", { username }), "Failed to delete user");
+export const getAdminStats = () => read("/admin/stats", {}, "Failed to load admin stats");
+export const listAdminFeedback = ({ limit = 20, offset = 0, feedback = "" } = {}) => {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (feedback) query.set("feedback", feedback);
+  return read(`/admin/feedback?${query}`, {}, "Failed to load feedback");
+};
 export const listAuditLogs = ({ limit, offset }) =>
   read(`/admin/audit-logs?limit=${limit}&offset=${offset}`, {}, "Failed to load the activity log");
 
@@ -148,6 +161,20 @@ export const setMessageFeedback = (conversationId, messageId, feedback) =>
     json("PATCH", { feedback }),
     "Failed to save feedback"
   );
+
+export const createQuiz = (document_ids, count = 5) =>
+  read("/study/quizzes", json("POST", { document_ids, count }), "Failed to generate quiz");
+export const listQuizzes = () => read("/study/quizzes", {}, "Failed to load quizzes");
+export const getQuiz = (id) => read(`/study/quizzes/${id}`, {}, "Failed to load quiz");
+export const submitQuiz = (id, answers) =>
+  read(`/study/quizzes/${id}/submit`, json("POST", { answers }), "Failed to submit quiz");
+export const summarizeDocument = (id) =>
+  read(`/study/documents/${id}/summary`, { method: "POST" }, "Failed to summarize document");
+export const createBookmark = (payload) =>
+  read("/study/bookmarks", json("POST", payload), "Failed to bookmark answer");
+export const listBookmarks = () => read("/study/bookmarks", {}, "Failed to load bookmarks");
+export const deleteBookmark = (id) =>
+  read(`/study/bookmarks/${id}`, { method: "DELETE" }, "Failed to delete bookmark");
 
 /**
  * Streams the agentic pipeline via SSE (fetch + ReadableStream, since EventSource

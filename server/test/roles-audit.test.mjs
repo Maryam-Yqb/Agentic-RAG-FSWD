@@ -115,3 +115,99 @@ test('only an admin can review the log and manage roles', async () => {
   // takes effect on the token the user already has
   assert.equal((await call('GET', '/admin/users', { token: other })).status, 200);
 });
+
+test('admin can create, block/unblock, and delete users with username confirmation', async () => {
+  const createdName = `audit_created_${stamp}`;
+  names.push(createdName);
+
+  // Non-admin cannot access new admin endpoints
+  assert.equal((await call('POST', '/admin/users', { token: owner, body: { username: createdName, password, role: 'user' } })).status, 403);
+  assert.equal((await call('GET', '/admin/stats', { token: owner })).status, 403);
+  assert.equal((await call('GET', '/admin/feedback', { token: owner })).status, 403);
+
+  // Admin creates a user with temporary password
+  const created = await call('POST', '/admin/users', {
+    token: admin,
+    body: { username: createdName, password, role: 'user' },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.username, createdName);
+  assert.equal(created.body.role, 'user');
+  assert.equal(created.body.is_blocked, false);
+
+  const loginRes = await call('POST', '/auth/login', { body: { username: createdName, password } });
+  assert.equal(loginRes.status, 200);
+  const createdToken = loginRes.body.access_token;
+
+  // Admin cannot block self
+  const users = (await call('GET', '/admin/users', { token: admin })).body;
+  const adminId = users.find((u) => u.username === names[0]).id;
+  assert.equal((await call('PATCH', `/admin/users/${adminId}/block`, { token: admin, body: { blocked: true } })).status, 400);
+
+  // Admin blocks user -> enforced on both existing JWT and login
+  const blocked = await call('PATCH', `/admin/users/${created.body.id}/block`, {
+    token: admin,
+    body: { blocked: true },
+  });
+  assert.equal(blocked.status, 200);
+  assert.equal(blocked.body.is_blocked, true);
+  assert.equal((await call('GET', '/auth/me', { token: createdToken })).status, 403);
+  assert.equal((await call('POST', '/auth/login', { body: { username: createdName, password } })).status, 403);
+
+  // Unblocking restores access
+  const unblocked = await call('PATCH', `/admin/users/${created.body.id}/block`, {
+    token: admin,
+    body: { blocked: false },
+  });
+  assert.equal(unblocked.status, 200);
+  assert.equal((await call('GET', '/auth/me', { token: createdToken })).status, 200);
+
+  // Delete requires exact username confirmation and rejects self-delete
+  assert.equal((await call('DELETE', `/admin/users/${adminId}`, { token: admin, body: { username: names[0] } })).status, 400);
+  assert.equal((await call('DELETE', `/admin/users/${created.body.id}`, { token: admin, body: { username: 'wrong-name' } })).status, 400);
+  const deleted = await call('DELETE', `/admin/users/${created.body.id}`, {
+    token: admin,
+    body: { username: createdName },
+  });
+  assert.equal(deleted.status, 200);
+  assert.deepEqual(deleted.body, { ok: true });
+});
+
+test('admin stats and feedback review return real metrics and only the rated Q&A pair', async () => {
+  const stats = await call('GET', '/admin/stats', { token: admin });
+  assert.equal(stats.status, 200);
+  assert.ok(typeof stats.body.totals.users === 'number');
+  assert.equal(stats.body.daily.length, 7);
+
+  // Create a conversation with 2 turns, rate only the 2nd assistant message
+  const conv = (await call('POST', '/conversations/', { token: owner })).body;
+  await db.query(
+    `INSERT INTO messages (conversation_id, role, content) VALUES
+     ($1, 'user', 'Unrated first question'),
+     ($1, 'assistant', 'Unrated first answer')`,
+    [conv.id],
+  );
+  await db.query(
+    `INSERT INTO messages (conversation_id, role, content) VALUES ($1, 'user', 'Rated question about ATP')`,
+    [conv.id],
+  );
+  const [ratedRow] = await db.query(
+    `INSERT INTO messages (conversation_id, role, content, feedback)
+     VALUES ($1, 'assistant', 'Rated answer about mitochondria', 'down')
+     RETURNING id`,
+    [conv.id],
+  );
+
+  const fb = await call('GET', '/admin/feedback?feedback=down&limit=20&offset=0', { token: admin });
+  assert.equal(fb.status, 200);
+  const item = fb.body.items.find((i) => i.id === ratedRow.id);
+  assert.ok(item);
+  assert.equal(item.question, 'Rated question about ATP');
+  assert.equal(item.answer, 'Rated answer about mitochondria');
+  assert.equal(item.username, names[1]);
+  assert.equal(item.feedback, 'down');
+  assert.ok(!('messages' in item));
+
+  // Cleanup conversation created in this test
+  await call('DELETE', `/conversations/${conv.id}`, { token: owner });
+});
